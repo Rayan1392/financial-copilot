@@ -18,5 +18,5 @@ export function useChartPage(symbol: string, timeframe: ChartTimeframe, basis: C
   }, []);
   const limits = useLimitMarkers();
 
-  return { drawingSessions, series, indicators, setIndicators, ...limits };
+  return { setIndicatorsState, drawingSessions, series, indicators, setIndicators, ...limits };
 }

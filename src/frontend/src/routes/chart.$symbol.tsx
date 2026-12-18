@@ -1,3 +1,5 @@
+import { LayoutPanel } from "@/components/chart/layout-panel";
+import { documentKey } from "@/lib/chart/drawings";
 import { StructurePanel, useStructure } from "@/components/chart/structure-panel";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -38,8 +40,15 @@ function ChartPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { drawingSessions, series, indicators, setIndicators, showLimits, setShowLimits } =
-    useChartPage(symbol, timeframe, basis);
+  const {
+    drawingSessions,
+    series,
+    indicators,
+    setIndicatorsState,
+    setIndicators,
+    showLimits,
+    setShowLimits,
+  } = useChartPage(symbol, timeframe, basis);
   const [panelOpen, setPanelOpen] = useState(true);
   const [fullScreen, setFullScreen] = useState(false);
   const [query, setQuery] = useState(symbol);
@@ -83,9 +92,7 @@ function ChartPage() {
           label="بازهٔ زمانی"
           value={timeframe}
           options={TIMEFRAMES}
-          onChange={(tf) =>
-            void navigate({ search: { ...search, tf: tf === "D" ? undefined : tf } })
-          }
+          onChange={(tf) => void navigate({ search: { ...search, tf } })}
         />
         <ChartSegment
           label="مبنای قیمت"
@@ -93,7 +100,7 @@ function ChartPage() {
           options={BASES}
           onChange={(value) =>
             void navigate({
-              search: { ...search, basis: value === "adjusted" ? undefined : value },
+              search: { ...search, basis: value },
             })
           }
         />
@@ -126,6 +133,42 @@ function ChartPage() {
           {fullScreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
         </button>
       </header>
+      {page && (
+        <LayoutPanel
+          key={documentKey(page)}
+          context={documentKey(page)}
+          sessions={drawingSessions}
+          indicators={indicators}
+          hiddenLayers={structure.hidden}
+          setLayers={structure.setHidden}
+          apply={setIndicatorsState}
+          jump={(symbol, key) => {
+            const [, tf, mode] = key.split("/");
+            void navigate({
+              params: { symbol },
+              search: {
+                tf: tf === "Monthly" ? "M" : tf === "Weekly" ? "W" : "D",
+                basis: mode === "Raw" ? "raw" : "adjusted",
+              },
+            });
+          }}
+          resume={
+            search.tf || search.basis
+              ? undefined
+              : (last) => {
+                  const [, tf, mode] = last.split("/");
+                  void navigate({
+                    replace: true,
+                    search: {
+                      tf: tf === "Monthly" ? "M" : tf === "Weekly" ? "W" : "D",
+                      basis: mode === "Raw" ? "raw" : "adjusted",
+                    },
+                  });
+                }
+          }
+        />
+      )}
+
       <div className="flex min-h-0 flex-1">
         {panelOpen && (
           <aside

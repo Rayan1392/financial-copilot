@@ -111,7 +111,7 @@ This is F199 §7, §8, §10 (phases 2 and 4), built here because the chart is th
 Recommendation, for the owner to decide:
 - Chart, indicators and own drawings: free for signed-in users (it is a habit-forming surface and costs us little: bars are cached).
 - Sapio analysis layers: 1 credit per symbol per day (repeat opens the same day free), consistent with the 1-credit technical overview.
-- Saved layouts: Free 3, paid plans 20/50 (by plan), autosave "last chart" not counted.
+- Saved layouts: Free one indicator template only, no chart saves. Plus 10, Pro 20, Max 50 combined templates and named charts. Paid autosave is free and excluded (C2.2 owner revision 2026-12-18).
 - Chart picture in Telegram/Bale: free, like other Telegram pictures (OQ-571 precedent).
 
 ## 10. Phases (one Gate A; each phase gets its own Gate B)
@@ -159,7 +159,7 @@ C1 and C2 are independent of the analysis engine and can ship first; C3 is the h
 | OQ-CH-02 (OQ-608) | Where chart indicators are computed | Browser (TS port) with golden parity tests against the C# engine |
 | OQ-CH-03 (OQ-609) | Indicator list | Rating + engine indicators in C1; ~30 most-used in C2; more on request |
 | OQ-CH-04 (OQ-610) | Intraday charts | Later feature (needs new data collection); D/W/M now |
-| OQ-CH-05 (OQ-611) | Credits and layout limits | Chart free; Sapio analysis 1 credit/symbol/day; layouts Free 3 / paid 20–50; Telegram picture free |
+| OQ-CH-05 (OQ-611) | Credits and layout limits | Chart free; Sapio analysis 1 credit/symbol/day; Free one template only / Plus 10 / Pro 20 / Max 50 with free paid-plan autosave; Telegram picture free |
 | OQ-CH-06 (OQ-612) | Divergences in C3 or C4 | C4, with patterns (same validation step) |
 | OQ-CH-07 (OQ-613) | Phase order | C1 → C2 → C3 → C4; C3 may start in parallel with C2 |
 | OQ-CH-08 (OQ-614) | Sharing layouts / publishing ideas | Later |

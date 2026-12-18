@@ -238,6 +238,7 @@ services:
         # Feature 199 phase 1: technical screens in chat and the technical ready filters (2 credits); off by default.
         TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
         # Feature 215 phase C1: the interactive chart «نمودار ساپیو» (Off | Admins | All); Off by default.
+        TechnicalChart__LayoutsEnabled: ${TECHNICAL_CHART_LAYOUTS_ENABLED:-false}
         TechnicalChart__Audience: ${TECHNICAL_CHART_AUDIENCE:-Off}
         # Feature 204 phase 4: Market Filter Expressions in the chat screener («حجم بیش از دو برابر میانگین ۲۰ روزه»); off by default.
         ChatScreener__ExpressionsEnabled: ${CHAT_SCREENER_EXPRESSIONS_ENABLED:-false}

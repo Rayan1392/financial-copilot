@@ -23,7 +23,7 @@ export const levels = [0, 23.6, 38.2, 50, 61.8, 78.6, 100];
 export const retracement = (start: number, end: number, percent: number) =>
   end + ((start - end) * percent) / 100;
 export const documentKey = (page: ChartBarsPage) =>
-  [page.instrument.insCode, page.timeframe, page.basis].join("/");
+  [page.instrument.insCodeKey ?? page.instrument.insCode, page.timeframe, page.basis].join("/");
 export function validDrawing(tool: Tool, points: Anchor[], index: (date: string) => number) {
   if (
     points.length !== tools[tool][1] ||
@@ -62,6 +62,17 @@ const empty = (): State => ({ items: [], hidden: false, step: 1 });
 let serial = 0;
 export class DrawingSession {
   private state = empty();
+  onCorrection?: () => void;
+  restore(items: Drawing[], hidden: boolean) {
+    this.past = [];
+    this.future = [];
+    this.state = { ...empty(), items, hidden };
+    for (const item of items) {
+      const match = /^manual_([0-9]+)$/.exec(item.id);
+      if (match) serial = Math.max(serial, Number(match[1]));
+    }
+    this.update({});
+  }
   private past: Drawing[][] = [];
   private future: Drawing[][] = [];
   private listeners = new Set<() => void>();
@@ -99,6 +110,10 @@ export class DrawingSession {
     if (historyChanged(this.prices, bars, this.latest)) {
       this.past = [];
       this.future = [];
+      if (this.onCorrection) {
+        this.onCorrection();
+        return true;
+      }
       this.state = empty();
       this.update({ notice: "قیمت‌های تاریخی تغییر کردند. ترسیم‌های این نمودار پاک شدند." });
       return true;
@@ -116,7 +131,7 @@ export class DrawingSession {
       pending: undefined,
       step: 1,
       draft: {
-        id: "manual_" + ++serial,
+        id: "manual_" + (globalThis.crypto?.randomUUID?.() ?? ++serial),
         tool,
         points: [],
         color: "#2785e8",
@@ -124,7 +139,9 @@ export class DrawingSession {
         dashed: false,
         locked: false,
       },
-      notice: "ترسیم‌ها فقط تا وقتی این صفحه باز است باقی می‌مانند",
+      notice: this.onCorrection
+        ? "پس از تکمیل ترسیم، وضعیت ذخیره را بررسی کنید"
+        : "ترسیم‌ها فقط تا وقتی این صفحه باز است باقی می‌مانند",
     });
   }
   cancel = (notice?: string) =>

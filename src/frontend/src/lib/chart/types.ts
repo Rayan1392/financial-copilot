@@ -4,6 +4,7 @@ export type ChartBasis = "adjusted" | "raw";
 
 export interface ChartInstrument {
   insCode: number;
+  insCodeKey?: string;
   symbol: string;
   name: string;
   isIndex: boolean;

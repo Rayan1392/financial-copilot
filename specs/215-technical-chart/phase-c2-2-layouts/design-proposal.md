@@ -4,14 +4,16 @@ Draft for Gate A | 2026-12-18 | Owner: Kamran | Base: ebfb4062
 
 ## User outcome
 
-Draw on a symbol on desktop, close the chart after the saved acknowledgement, then open the same symbol in a linked mobile session and recover the same analysis. Keep several alternative analyses without overwriting the original. Apply an indicator template to another instrument without transferring price anchors.
+On a paid plan, draw on a symbol on desktop, close the chart after the saved acknowledgement, then open the same symbol in a linked mobile session and recover the same analysis. Keep several alternative analyses without overwriting the original. Apply an indicator template to another instrument without transferring price anchors.
 
 [Parent design](../design-proposal.md#5-saved-charts), [C2.1](../phase-c2-1-drawings/user-story.md), OQ-611 and OQ-616 govern access and limits. Today DrawingSession is page-scoped, indicator-memory.ts remembers device settings and ChartBar in types.ts has no adjustment factor. Existing sessions lost on reload cannot be recovered retroactively.
 
 ## Decisions for the owner
 
-- Keep one free last-chart workspace per user and InsCode. Give it independent slots for daily, weekly and monthly times adjusted/raw, each subject to the document limits below. Remember the last active slot. Only material edits create a slot. No expiry or automatic eviction. Monitor growth and rate-limit writes. A single slot would discard drawings when changing timeframe.
-- Count named charts and indicator templates together across symbols. Proposed effective quotas: Free 3, Plus 20, Pro 50, Max 50. OQ-611 sets the range but not this exact allocation. Autosave is outside the quota. No credits. Above quota after downgrade, retain read, edit and delete access but block additions until below the cap.
+- For paid plans only, keep one last-chart workspace per user and InsCode. Give it independent slots for daily, weekly and monthly times adjusted/raw, each subject to the document limits below. Remember the last active slot. Only material edits create a slot. No expiry or automatic eviction. Monitor growth and rate-limit writes. A single slot would discard drawings when changing timeframe.
+- Owner decision 2026-12-18, superseding the storage limits in OQ-611. Free allows one reusable indicator-only template. No named chart saves or autosave. Keep drawings session-only and show the session warning. Plus 10, Pro 20, Max 50 named charts and templates combined across symbols. Paid autosave is free and excluded from these caps. No credits for layout operations.
+- Enforce limits on the server including duplicate, update and retried writes. Reject drawings in templates. Free users can replace their single template. Hide chart save controls and suppress background chart writes on Free.
+- Proposed downgrade behavior: preserve existing records. On Free, saved charts are read-only apart from deletion. Allow selection of one editable template. On paid plans above quota allow updates and deletion but no additions. Recheck permissions before flushing queued changes.
 - Named charts are explicit snapshots. Opening one loads a working copy after protecting unsaved work. Autosave affects only the working slot. Updating a named chart requires explicit confirmation. No background overwrite of named analyses.
 
 ## Interaction

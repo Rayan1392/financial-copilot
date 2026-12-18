@@ -257,6 +257,7 @@ public sealed record AiQueryResponse(
     // Feature 205 Slice C: the commodity exchange preview card; null on every other turn and on old payloads.
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
+    FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer? BaseChartAnswer = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);

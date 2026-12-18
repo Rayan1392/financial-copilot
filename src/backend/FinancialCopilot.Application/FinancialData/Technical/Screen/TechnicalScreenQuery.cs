@@ -32,8 +32,9 @@ public sealed class TechnicalScreenInstrument(
     long insCode,
     IReadOnlyList<TechnicalScreenSnapshot> snapshots,
     IReadOnlyList<TechnicalSignal> signals,
-    TechnicalScreenCalendar calendar)
+    TechnicalScreenCalendar calendar, IReadOnlyList<ScreenZone>? zones = null)
 {
+    public IReadOnlyList<ScreenZone> Zones { get; } = zones ?? [];
     public long InsCode { get; } = insCode;
 
     public IReadOnlyList<TechnicalSignal> Signals { get; } = signals;
@@ -49,6 +50,9 @@ public sealed class TechnicalScreenInstrument(
 /// <summary>Port: bulk reads of the current (not superseded) close-basis rows for a whole-market screen.</summary>
 public interface ITechnicalScreenReader
 {
+    Task<ILookup<long, ScreenZone>> ZonesAsync(DateOnly date, CancellationToken token) =>
+        throw new NotSupportedException();
+
     /// <summary>The newest <paramref name="take"/> dates that have snapshots of the timeframe, newest first.</summary>
     Task<IReadOnlyList<DateOnly>> ListDatesAsync(TechnicalTimeframe timeframe, int take, CancellationToken cancellationToken);
 
@@ -270,6 +274,8 @@ public sealed class TechnicalScreenQuery(
         if (calendar.Newest(TechnicalTimeframe.Daily) is not { } asOf)
             return new TechnicalScreenMatches(null, []);
 
+        var zones = conditions.Any(c => c is ZoneCondition)
+            ? await reader.ZonesAsync(asOf, cancellationToken) : null;
         var signalTypes = conditions.SelectMany(condition => condition.SignalTypes).Distinct().ToList();
         var signals = signalTypes.Count == 0
             ? []
@@ -277,7 +283,7 @@ public sealed class TechnicalScreenQuery(
 
         var signalsByCode = signals.ToLookup(signal => signal.InsCode);
         var candidates = snapshots.GroupBy(snapshot => snapshot.InsCode)
-            .Select(group => new TechnicalScreenInstrument(group.Key, group.ToList(), signalsByCode[group.Key].ToList(), calendar))
+            .Select(group => new TechnicalScreenInstrument(group.Key, group.ToList(), signalsByCode[group.Key].ToList(), calendar, zones?[group.Key].ToList()))
             .ToList();
 
         var matched = new List<TechnicalScreenInstrumentMatch>();
@@ -332,6 +338,7 @@ public sealed class TechnicalScreenQuery(
 
     private static int Depth(TechnicalScreenCondition condition) => condition switch
     {
+        ZoneCondition zone => zone.WithinBars,
         MaCrossCondition cross => cross.WithinBars,
         _ => condition.SnapshotDepth
     };
@@ -353,6 +360,7 @@ public static class TechnicalScreenTitles
         var frame = TechnicalFa.Timeframe(condition.Timeframe.ToString());
         return condition switch
         {
+            ZoneCondition zone => zone.Title,
             RatingCondition rating => $"{RatingCondition.GaugeFa(rating.Gauge)} {frame} {(rating.Positive ? (rating.StrongOnly ? "مثبت قوی" : "مثبت یا مثبت قوی") : (rating.StrongOnly ? "منفی قوی" : "منفی یا منفی قوی"))}",
             RsiCondition rsi => $"RSI {frame} {(rsi.Below ? "زیر" : "بالای")} {TechnicalFa.Number((decimal)rsi.Level, 1)}",
             MacdCrossCondition macd => $"تقاطع MACD {(macd.Direction == CrossDirection.Up ? "به بالا" : "به پایین")} در {Window(macd.WithinBars, condition.Timeframe)}",

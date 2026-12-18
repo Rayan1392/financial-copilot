@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using FinancialCopilot.Application.FinancialData.Technical.Screen;
 using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
 
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure;
+
 namespace FinancialCopilot.Application.AI.Orchestration;
 
 /// <summary>What a technical screen question asks: its conditions and whether it is limited to the user's watchlist.</summary>
@@ -108,6 +110,8 @@ public static class TechnicalScreenIntentRules
         if (string.IsNullOrWhiteSpace(message) || message.Length > MaxMessageLength)
             return null;
         var folded = Fold(message);
+        if (folded.Contains("حمایت") || folded.Contains("مقاومت"))
+            folded = folded.Replace("پولبک", " ");
         var fundamental = FundamentalPattern.IsMatch(folded);
         var text = FundamentalPattern.Replace(folded, " ");
         foreach (Match match in UnreadMarketPattern.Matches(text))
@@ -155,6 +159,23 @@ public static class TechnicalScreenIntentRules
         var timeframes = Timeframes(text);
         var conditions = new List<TechnicalScreenCondition>();
         var rest = text;
+
+        var resistance = text.Contains("مقاومت");
+        var support = text.Contains("حمایت");
+        if (resistance || support)
+        {
+            if (resistance == support || timeframes.Any(f => f != TechnicalTimeframe.Daily) ||
+                text.Contains("نشکست") || text.Contains("نزدیک نیست") || text.Contains("خط روند")) return null;
+            var near = text.Contains("نزدیک");
+            var retest = text.Contains("پولبک") || text.Contains("بازآزمایی") || text.Contains("تست مجدد");
+            var broken = text.Contains("شکست") || text.Contains("شکسته");
+            if (near && (retest || broken) || !near && !retest && !broken) return null;
+            var distance = PercentPattern.Match(text) is { Success: true } percentMatch
+                ? double.Parse(percentMatch.Groups[1].Value, CultureInfo.InvariantCulture) : DefaultNearPercent;
+            conditions.Add(new ZoneCondition(resistance,
+                near ? null : retest ? EventKind.Retest : resistance ? EventKind.BreakUp : EventKind.BreakDown,
+                near ? 1 : Window(text), distance));
+        }
 
         // Golden/death cross first: its words contain «میانگین» and numbers the MA rule would read.
         if (text.Contains("طلایی") || text.Contains("گلدن") || text.Contains("golden"))

@@ -2,6 +2,22 @@
 
 Status: Gate A approved by Kamran on 2026-12-17. Gate B approved by Kamran on 2026-12-17.
 
+## Increment 2 verification (2026-12-18)
+
+- Based on prod v2.6.0. Both gates reconfirmed by Kamran on 2026-12-18. No C2 implementation was found on develop at 4abd077f.
+- 5.1 implemented for daily zones, proximity, breaks and retests. PostgreSQL and SQLite exercise revision matching. Keep analyst review separate from fixture correctness.
+- 5.2 implemented for explicit single-symbol chart requests in V2. The shared messenger renderer is tested with a flat price series. Live Telegram and Bale delivery, including retries, remain open.
+- 5.3 updated the runbook and Unreleased notes. Keep the structure switch off for public access until quality approval.
+- In Chrome, the original marker adapter retained a disabled channel because KLineChart recursively merged arrays. The regression script exercises selection replacement and removal at 1366 and 390 CSS pixels. Run from src/frontend with node scripts/chart-structure-smoke.cjs after installing dependencies. This exercises the real adapter with synthetic bars. It does not substitute for the signed-in PWA and messenger WebViews.
+- Analyst-labelled calibration and held-out examples are still missing. Do not count synthetic fixtures as AC-09 acceptance.
+
+### Local verification evidence
+
+- Focused backend: 78 passed. PostgreSQL 17: 2 passed, covering daily revision parity after a correction and concurrent reservation and settlement for one chart operation with a single ledger entry. The latter uses real billing services with the chart operation ID, not a live customer account.
+- Full unit run: 9,606 passed, 21 failed. All 21 failing test names also failed against a clean v2.6.0 worktree (499 passed, 21 failed in the affected suites). This comparison does not imply a green full suite.
+- Chart Vitest: 58 passed. Chrome viewport checks: marker visibility, each structure family, shrinking a three-layer selection to one and clearing to a pixel-identical baseline passed at both widths. Adapter ESLint passed. Full TypeScript check reported 39 errors outside the modified chart adapter.
+- Remaining acceptance: labelled quality measures and owner review, authenticated full-page and messenger WebViews, live free-image retry and settlement verification. No change to public access defaults.
+
 ## Feature Folder
 
 215-technical-chart/phase-c3-structure

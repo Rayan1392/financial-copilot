@@ -390,6 +390,7 @@ public static class SemanticBillingCompletionStatus
             Payload: FinancialCopilot.Application.FinancialData.GreenValuationRanking.GreenValuationRankingCard rankingCard } when rankingCard.HasRows()
             => GreenValuationRankingBillingPolicy.AnsweredStatus,
         // Feature 199 phase 1 (OQ-478): radar counts are free, and so is a technical screen that lists no symbol.
+        { Payload: BaseChartAnswer } => InformationalReply,
         { Payload: FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard } => InformationalReply,
         // Feature 214 (OQ-586): the full company products card with rows settles at one credit.
         { Status: CapabilityExecutionStatus.Executed or CapabilityExecutionStatus.Partial,

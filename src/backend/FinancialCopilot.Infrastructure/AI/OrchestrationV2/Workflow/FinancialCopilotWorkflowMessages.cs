@@ -111,6 +111,7 @@ internal sealed record AgentExecutedMessage(
     FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard? SymbolComparisonCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
+    FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer? BaseChartAnswer = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null,
@@ -178,6 +179,7 @@ internal sealed record ResultsComputedMessage(
     FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard? SymbolComparisonCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
+    FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer? BaseChartAnswer = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);
@@ -245,6 +247,7 @@ internal sealed record PersistenceCompletedMessage(
     FinancialCopilot.Application.AI.Orchestration.SymbolComparisonCard? SymbolComparisonCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeSalesPreviewCard? ImeSalesPreviewCard = null,
     FinancialCopilot.Application.FinancialData.Ime.ImeProductPriceCard? ImeProductPriceCard = null,
+    FinancialCopilot.Application.AI.Orchestration.BaseChartAnswer? BaseChartAnswer = null,
     FinancialCopilot.Application.FinancialData.Technical.Overview.TechnicalOverviewCard? TechnicalOverviewCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalScreenCard? TechnicalScreenCard = null,
     FinancialCopilot.Application.FinancialData.Technical.Screen.TechnicalRadarCard? TechnicalRadarCard = null);

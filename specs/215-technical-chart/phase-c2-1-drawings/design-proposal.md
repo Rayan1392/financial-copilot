@@ -1,6 +1,8 @@
 # Feature 215 C2.1 — Manual chart drawings
 
-Proposed — not approved. Gate A review requested. Base develop 1a2737f2, 2026-12-18.
+Status: Gate A: Approved by Kamran on 2026-12-18
+
+Base develop 1a2737f2.
 
 ## User outcome
 
@@ -38,6 +40,6 @@ A standalone Chrome smoke check against the installed 10.1.1 UMD build used synt
 
 For acceptance demonstrate drawing both directions, editing and undo, cancellation, reload warning, context isolation, no drift after pan/zoom and backfill, and independent visibility of user drawings and C3. Cover keyboard, desktop, narrow touch, Telegram and Bale. Verify zero wallet operations and the existing lazy-bundle guard.
 
-## Decision requested
+## Approved scope
 
-Approve these six tools, basic editing and session-only state for C2.1. If approved, prepare the detailed story and plan for Gate B.
+Six tools, basic editing and session-only state. See [story](user-story.md) and [implementation plan](tasks.md).

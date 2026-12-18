@@ -154,6 +154,9 @@ public static class HelpAssistantTexts
 
     public const string OffTopic = "من فقط دربارهٔ طرز استفاده از ساپیو می‌توانم کمک کنم.";
     public const string Unavailable = "دستیار راهنما الان در دسترس نیست. راهنمای کامل ساپیو را در صفحهٔ راهنما ببینید.";
+
+    /// <summary>BUG-171: the model did not answer in time; usually passes on a second try a moment later.</summary>
+    public const string Slow = "دستیار راهنما الان کُند پاسخ می‌دهد. چند لحظهٔ دیگر دوباره بپرسید یا راهنمای کامل ساپیو را در صفحهٔ راهنما ببینید.";
     public const string DailyLimit = "سهم پرسش‌های رایگان امروز شما از دستیار راهنما تمام شده است. راهنمای کامل ساپیو را در صفحهٔ راهنما ببینید.";
     public const string GlobalLimit = "دستیار راهنما امروز بیش از حد معمول پرسش داشته و تا فردا استراحت می‌کند. راهنمای کامل ساپیو را در صفحهٔ راهنما ببینید.";
     public const string InvalidQuestion = "پرسش خالی است یا بیش از حد طولانی است.";

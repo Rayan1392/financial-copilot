@@ -188,6 +188,16 @@ export type HelpReviewStatus = {
   questionsToday: number;
   modelCallsToday: number;
   usersAtDailyLimitToday: number;
+  /** BUG-171: the AI egress path probe; absent on an API older than this change. */
+  egress?: HelpReviewEgress;
+};
+
+/** BUG-171: `reason` starts with the failing step (proxy_connect, socks_connect, tls). */
+export type HelpReviewEgress = {
+  state: "direct" | "reachable" | "unreachable" | "unknown";
+  reason: string | null;
+  checkedAtUtc: string | null;
+  latencyMilliseconds: number | null;
 };
 
 const base = "/api/v1/admin/help-assistant";

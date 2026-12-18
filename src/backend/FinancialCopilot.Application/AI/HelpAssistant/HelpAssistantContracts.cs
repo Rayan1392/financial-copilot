@@ -177,28 +177,84 @@ public sealed class HelpModelException(string reason, bool retryable, Exception?
     public bool QuickRefusal { get; } = quickRefusal;
 }
 
-/// <summary>One model call, repeated on a quick refusal (bounded, short jittered pause); other failures pass through.</summary>
+/// <summary>
+/// BUG-171: the limits of one <see cref="HelpModelCalls"/> run. <paramref name="Total"/> covers every attempt; a
+/// first-byte timeout is repeated only while a full <paramref name="FirstByte"/> wait still fits in what is left.
+/// </summary>
+public sealed record HelpCallLimits(TimeSpan Total, TimeSpan FirstByte, int QuickRefusalRetries, int SilentRetries);
+
+/// <summary>Failure reasons of a model call that ran out of time (BUG-171 splits the old single "timeout").</summary>
+public static class HelpTimeoutReasons
+{
+    /// <summary>No event of the answer arrived in time: the path (tunnel, network) or the provider is stuck.</summary>
+    public const string FirstByte = "timeout_first_byte";
+
+    /// <summary>The answer started and then stopped for too long.</summary>
+    public const string Idle = "timeout_idle";
+
+    /// <summary>The question's whole time budget ran out.</summary>
+    public const string Total = "timeout_total";
+
+    public static bool IsTimeout(string? reason) =>
+        reason is not null && (reason == "timeout" || reason.StartsWith("timeout_", StringComparison.Ordinal));
+}
+
+/// <summary>
+/// One model call, repeated on a quick refusal (bounded, short jittered pause) and, once, on a first-byte timeout
+/// (BUG-171), all inside <see cref="HelpCallLimits.Total"/>; other failures pass through. The only owner of help-model
+/// retries (Release It: retries in one layer).
+/// </summary>
 public static class HelpModelCalls
 {
     public static async Task<HelpModelReply> CompleteAsync(
         IHelpAssistantModel model,
         HelpModelTarget target,
         IReadOnlyList<HelpPromptMessage> messages,
-        int quickRefusalRetries,
+        HelpCallLimits limits,
         CancellationToken cancellationToken,
-        HelpCallCounter? counter = null)
+        HelpCallCounter? counter = null,
+        TimeProvider? time = null)
     {
-        for (var attempt = 0; ; attempt++)
+        time ??= TimeProvider.System;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(limits.Total);
+        var started = time.GetTimestamp();
+        var quickRefusals = 0;
+        var silences = 0;
+        while (true)
         {
             try
             {
                 counter?.Add();
-                return await model.CompleteAsync(target, messages, cancellationToken);
+                return await model.CompleteAsync(target, messages, budget.Token);
             }
-            catch (HelpModelException exception) when (exception.QuickRefusal && attempt < quickRefusalRetries)
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(200 + Random.Shared.Next(0, 300)), cancellationToken);
+                throw new HelpModelException(HelpTimeoutReasons.Total, retryable: true, exception);
             }
+            catch (HelpModelException exception) when (exception.QuickRefusal && quickRefusals < limits.QuickRefusalRetries)
+            {
+                quickRefusals++;
+                await PauseAsync(budget.Token, cancellationToken);
+            }
+            catch (HelpModelException exception) when (exception.Reason == HelpTimeoutReasons.FirstByte &&
+                                                        silences < limits.SilentRetries &&
+                                                        limits.Total - time.GetElapsedTime(started) >= limits.FirstByte)
+            {
+                silences++;
+            }
+        }
+    }
+
+    private static async Task PauseAsync(CancellationToken budget, CancellationToken caller)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200 + Random.Shared.Next(0, 300)), budget);
+        }
+        catch (OperationCanceledException exception) when (!caller.IsCancellationRequested)
+        {
+            throw new HelpModelException(HelpTimeoutReasons.Total, retryable: true, exception);
         }
     }
 }

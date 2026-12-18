@@ -2,7 +2,7 @@ import type { Drawing } from "./drawings";
 import type { ActiveIndicator } from "./adapter";
 
 export type LayoutDoc = {
-  version: 1;
+  version: 1 | 2;
   indicators: ActiveIndicator[];
   items?: Drawing[];
   hidden?: boolean;
@@ -15,6 +15,7 @@ export type SaveState =
   | "saving"
   | "saved"
   | "retry"
+  | "incompatible"
   | "conflict"
   | "blocked"
   | "review";
@@ -40,7 +41,13 @@ export class LayoutWriter {
   }
   edit(doc: LayoutDoc) {
     this.next = doc;
-    if (this.paused || this.state === "conflict" || this.state === "blocked") return;
+    if (
+      this.state === "incompatible" ||
+      this.paused ||
+      this.state === "conflict" ||
+      this.state === "blocked"
+    )
+      return;
     clearTimeout(this.timer);
     this.report("dirty");
     this.timer = setTimeout(() => void this.flush(), 1000);
@@ -61,7 +68,13 @@ export class LayoutWriter {
   async flush(): Promise<void> {
     clearTimeout(this.timer);
     if (this.active) return this.active;
-    if (this.paused || this.state === "conflict" || this.state === "blocked") return;
+    if (
+      this.state === "incompatible" ||
+      this.paused ||
+      this.state === "conflict" ||
+      this.state === "blocked"
+    )
+      return;
     this.active = this.drain();
     try {
       await this.active;
@@ -91,7 +104,9 @@ export class LayoutWriter {
           this.next ??= this.pending!.document;
           this.pending = undefined;
         }
-        this.report(e === 409 ? "conflict" : e === 403 ? "blocked" : "retry");
+        this.report(
+          e === 426 ? "incompatible" : e === 409 ? "conflict" : e === 403 ? "blocked" : "retry",
+        );
         return;
       }
     }

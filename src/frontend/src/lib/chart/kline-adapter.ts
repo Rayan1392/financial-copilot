@@ -1,4 +1,14 @@
 import {
+  advancedTools,
+  isAdvanced,
+  daysBetween,
+  priceMove,
+  riskReward,
+  extension,
+  extensionLevels,
+  snapPrice,
+} from "./advanced-drawings";
+import {
   tools,
   levels,
   retracement,
@@ -21,6 +31,7 @@ import {
   type Overlay,
   type OverlayCreate,
   registerIndicator,
+  type OverlayFigure,
   registerLocale,
   type Chart,
   type DeepPartial,
@@ -179,6 +190,159 @@ function registerOnce() {
       });
     },
   });
+  for (const tool of Object.keys(advancedTools) as (keyof typeof advancedTools)[]) {
+    registerOverlay({
+      name: "sapio_" + tool,
+      totalStep: advancedTools[tool][1] + 1,
+      needDefaultPointFigure: true,
+      createPointFigures({ overlay, coordinates, bounding, chart, yAxis }) {
+        const item = overlay.extendData as Drawing;
+        const out: OverlayFigure[] = [];
+        if (!item || coordinates.length < advancedTools[tool][1]) return out;
+        const [a, b, c] = coordinates;
+        const [e, s, t] = overlay.points.map((p) => p.value ?? NaN);
+        const number = (n: number) => n.toLocaleString("fa-IR", { maximumFractionDigits: 2 });
+        const signed = (n: number) => (n > 0 ? "+" : "") + number(n);
+        function label(x: number, y: number, text: string, color = item.color) {
+          out.push({
+            type: "text",
+            attrs: {
+              x: Math.max(1, Math.min(x, bounding.width - Array.from(text).length * 7)),
+              y,
+              text,
+              baseline: "bottom",
+            },
+            styles: { color, size: 13, weight: "bold" },
+          });
+        }
+        function line(x: number, y: number, end: number, last = y) {
+          out.push({
+            type: "line",
+            attrs: {
+              coordinates: [
+                { x, y },
+                { x: end, y: last },
+              ],
+            },
+          });
+        }
+        function box(
+          x: number,
+          y: number,
+          right: number,
+          bottom: number,
+          color: string,
+          opacity: number,
+        ) {
+          out.push({
+            type: "rect",
+            attrs: { x, y, width: right - x, height: bottom - y },
+            styles: {
+              style: "stroke_fill",
+              color:
+                color +
+                Math.round(opacity * 255)
+                  .toString(16)
+                  .padStart(2, "0"),
+              borderColor: color,
+              borderSize: item.width,
+              borderStyle: item.dashed ? "dashed" : "solid",
+            },
+          });
+        }
+        if (tool === "note") {
+          const lines = (item.text || "یادداشت")
+            .split("\n")
+            .flatMap((row) => row.match(/.{1,28}/gu) ?? [""]);
+          lines.forEach((v, i) => label(a.x, a.y + i * 18, v));
+          return out;
+        }
+        const left = Math.min(a.x, b.x),
+          right = Math.max(a.x, b.x);
+        switch (tool) {
+          case "rectangle":
+            box(
+              left,
+              Math.min(a.y, b.y),
+              right,
+              Math.max(a.y, b.y),
+              item.color,
+              item.opacity ?? 0.18,
+            );
+            break;
+          case "priceRange": {
+            if (e <= 0) break;
+            const move = priceMove(e, s);
+            line(a.x, a.y, b.x);
+            line(b.x, a.y, b.x, b.y);
+            label(left, b.y, signed(move.delta) + "  (" + signed(move.percent) + "٪)");
+            break;
+          }
+          case "dateRange": {
+            const bars = chart.getDataList() as SapioBar[];
+            const [i, j] = overlay.points.map((p) =>
+              p.timestamp != null
+                ? bars.findIndex((bar) => bar.timestamp === p.timestamp)
+                : (p.dataIndex ?? -1),
+            );
+            line(left, a.y, right);
+            line(b.x, a.y, b.x, b.y);
+            label(
+              left,
+              a.y,
+              bars[i] && bars[j]
+                ? number(Math.abs(j - i)) +
+                    " فاصلهٔ کندل · " +
+                    number(daysBetween(bars[i].date, bars[j].date)) +
+                    " روز"
+                : "در انتظار داده",
+            );
+            break;
+          }
+          case "fibExtension":
+            for (const r of extensionLevels) {
+              const value = extension(e, s, r);
+              if (value <= 0 || !yAxis) continue;
+              const y = yAxis.convertToPixel(value);
+              line(left, y, bounding.width);
+              label(left, y, number(100 * r) + "٪ · " + number(value));
+            }
+            break;
+          default: {
+            if (e <= 0 || s === e || !c) break;
+            const end = Math.max(right, c.x),
+              m = riskReward(e, s, t);
+            box(a.x, Math.min(a.y, b.y), end, Math.max(a.y, b.y), "#dc2626", 0.16);
+            box(a.x, Math.min(a.y, c.y), end, Math.max(a.y, c.y), "#059669", 0.16);
+            line(a.x, a.y, end);
+            label(
+              a.x,
+              a.y,
+              (tool === "longPosition" ? "خرید" : "فروش فرضی") +
+                " · ورود " +
+                number(e) +
+                " · " +
+                number(m.ratio) +
+                ":۱",
+            );
+            label(
+              a.x,
+              b.y,
+              "حد ضرر " + number(s) + " · " + number(m.risk) + " (" + number(m.riskPercent) + "٪)",
+              "#dc2626",
+            );
+            label(
+              a.x,
+              c.y,
+              "هدف " + number(t) + " · " + number(m.reward) + " (" + number(m.rewardPercent) + "٪)",
+              "#059669",
+            );
+          }
+        }
+        return out;
+      },
+    });
+  }
   registerLocale("fa", {
     time: "زمان: ",
     open: "باز: ",
@@ -529,8 +693,29 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       detach?.();
       session = model;
       const groupId = "sapio-manual";
+      const invalidMessage = (item: Drawing) =>
+        item.tool === "longPosition"
+          ? "حد ضرر پایین‌تر و هدف بالاتر از ورود باشد. یک نقطه را بعد از ورود بگذارید."
+          : item.tool === "shortPosition"
+            ? "حد ضرر بالاتر و هدف پایین‌تر از ورود باشد. یک نقطه را بعد از ورود بگذارید."
+            : "نقاط متمایز روی کندل‌های نمودار قیمت انتخاب کنید.";
       const known = new Map<string, Drawing>();
       let active = true;
+      const snap = (item: Drawing, bar: SapioBar, value: number) => {
+        if (!model.magnet || item.tool === "dateRange") return value;
+        return snapPrice(
+          value,
+          bar,
+          (price) => {
+            const pixel = chart.convertToPixel([{ timestamp: bar.timestamp, value: price }], {
+              paneId: CANDLE_PANE,
+            });
+            return (Array.isArray(pixel) ? pixel[0] : pixel)?.y ?? NaN;
+          },
+          chart.getDom(CANDLE_PANE, "main")?.clientHeight ?? 0,
+          touch,
+        );
+      };
       const save = (item: Drawing, overlay: Overlay, draft: boolean) => {
         if (!active) return;
         const bars = chart.getDataList() as SapioBar[];
@@ -538,18 +723,28 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
           const bar = p.timestamp != null ? byTimestamp.get(p.timestamp) : bars[p.dataIndex ?? -1];
           return { date: bar?.date ?? "", price: p.value ?? NaN };
         });
+        const before = model.snapshot().items.find((d) => d.id === item.id)?.points;
+        const original = points.map((p) => ({ ...p }));
+        const moved = points.filter(
+          (p, i) => p.date !== before?.[i]?.date || p.price !== before[i].price,
+        );
+        if (draft || moved.length === 1)
+          for (const p of moved) {
+            const bar = bars.find((x) => x.date === p.date);
+            if (bar) p.price = snap(item, bar, p.price);
+          }
         if (
           overlay.paneId !== CANDLE_PANE ||
           !validDrawing(item.tool, points, (date) => bars.findIndex((b) => b.date === date))
         ) {
           known.delete(item.id);
           chart.removeOverlay({ id: item.id });
-          model.cancel("نقاط متمایز روی کندل‌های نمودار قیمت انتخاب کنید.");
+          model.cancel(invalidMessage(item));
           return;
         }
         // The native overlay already holds the moved anchors. Do not replace it during its own callback.
         const current = model.snapshot().items.find((d) => d.id === item.id) ?? item;
-        known.set(item.id, { ...current, points });
+        known.set(item.id, { ...current, points: original });
         if (draft) model.complete(item.id, points, touch);
         else model.edit(item.id, { points });
       };
@@ -559,8 +754,16 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
           id,
           groupId,
           paneId: CANDLE_PANE,
-          name: item.tool === "fibonacciLine" ? "sapioRetracement" : item.tool,
-          lock: item.locked || model.snapshot().pending?.id === id,
+          extendData: item,
+          name: isAdvanced(item.tool)
+            ? "sapio_" + item.tool
+            : item.tool === "fibonacciLine"
+              ? "sapioRetracement"
+              : item.tool,
+          lock:
+            item.locked ||
+            (!model.advanced && isAdvanced(item.tool)) ||
+            model.snapshot().pending?.id === id,
           styles: {
             line: { color: item.color, size: item.width, style: item.dashed ? "dashed" : "solid" },
             text: { color: item.color },
@@ -576,7 +779,16 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             if (active && model.snapshot().selected === id) model.select();
           },
           onDrawing: ({ overlay }) => {
-            if (active) model.progress(id, overlay.currentStep);
+            if (!active) return;
+            const point = overlay.points[overlay.currentStep - 1];
+            if (model.magnet && point?.value != null) {
+              const bar =
+                point.timestamp != null
+                  ? byTimestamp.get(point.timestamp)
+                  : (chart.getDataList() as SapioBar[])[point.dataIndex ?? -1];
+              if (bar) point.value = snap(item, bar, point.value);
+            }
+            model.progress(id, overlay.currentStep);
           },
           onDrawEnd: ({ overlay }) => {
             if (draft && model.snapshot().draft?.id === id) save(item, overlay, true);
@@ -629,18 +841,19 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         const bars = chart.getDataList() as SapioBar[];
         const bar = bars[point?.dataIndex ?? -1];
         if (!bar || point.value == null) return;
-        anchors.push({ date: bar.date, price: point.value });
+        const snapped = snap(item, bar, point.value);
+        anchors.push({ date: bar.date, price: snapped });
         if (anchors.length === tools[item.tool][1]) {
           if (validDrawing(item.tool, anchors, (d) => bars.findIndex((b) => b.date === d)))
             model.complete(item.id, [...anchors], true);
-          else model.cancel("نقاط متمایز روی کندل‌ها انتخاب کنید.");
+          else model.cancel(invalidMessage(item));
         } else {
           chart.createOverlay({
             name: "sapioAnchor",
             groupId: previewGroup,
             paneId: CANDLE_PANE,
             lock: true,
-            points: [{ timestamp: bar.timestamp, value: point.value }],
+            points: [{ timestamp: bar.timestamp, value: snapped }],
           });
           model.progress(item.id, anchors.length + 1);
         }
@@ -649,7 +862,10 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         container.addEventListener("touchstart", start, { capture: true, passive: false });
         container.addEventListener("touchend", end, { capture: true, passive: false });
       }
+      let enabled = model.advanced;
       const sync = () => {
+        const changed = enabled !== model.advanced;
+        enabled = model.advanced;
         if (!active) return;
         const { items, hidden, draft, pending } = model.snapshot();
         if (touch && draft !== touchDraft) {
@@ -676,10 +892,11 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             if (JSON.stringify(old.points) !== JSON.stringify(item.points)) {
               chart.removeOverlay({ id: item.id });
               add(item, false);
-            } else if (old !== item) {
+            } else if (old !== item || changed) {
               chart.overrideOverlay({
                 id: item.id,
-                lock: item.locked || item === pending,
+                extendData: item,
+                lock: item.locked || (!model.advanced && isAdvanced(item.tool)) || item === pending,
                 styles: {
                   line: {
                     color: item.color,

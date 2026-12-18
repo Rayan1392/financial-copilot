@@ -1,3 +1,4 @@
+import { isAdvanced } from "@/lib/chart/advanced-drawings";
 import type { LayerKind } from "@/lib/chart/structure";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
@@ -40,25 +41,30 @@ const labels: Record<SaveState, string> = {
   saving: "در حال ذخیره…",
   saved: "ذخیره شد",
   retry: "ذخیره نشد",
+  incompatible: "ذخیره متوقف شد. نسخهٔ نمودار را به‌روز کنید",
   blocked: "اشتراک را بررسی کنید",
   conflict: "تداخل ویرایش",
   review: "تاریخچه نیاز به بررسی دارد",
 };
 async function request<T>(action: string, body: object): Promise<T> {
-  const result = await layoutRequest({ data: { action, body: JSON.stringify(body) } });
+  const result = await layoutRequest({
+    data: { action, body: JSON.stringify({ ...body, clientVersion: 2 }) },
+  });
   if (result.code !== 200) throw result.code;
   return JSON.parse(result.json) as T;
 }
 function failure(e: unknown) {
-  return e === 409
-    ? "نسخه تغییر کرده، سهمیه پر است یا نقاط تاریخی نیاز به بررسی دارند."
-    : e === 403
-      ? "این عملیات در دسترس حساب شما نیست."
-      : e === 413
-        ? "حجم تحلیل بیش از ۶۴ کیلوبایت است."
-        : e === 400
-          ? "محتوای تحلیل معتبر نیست. سقف ۱۵ اندیکاتور و ۲۰۰ ترسیم است."
-          : "ارتباط برقرار نشد. دوباره تلاش کنید.";
+  return e === 426
+    ? labels.incompatible
+    : e === 409
+      ? "نسخه تغییر کرده، سهمیه پر است یا نقاط تاریخی نیاز به بررسی دارند."
+      : e === 403
+        ? "این عملیات در دسترس حساب شما نیست."
+        : e === 413
+          ? "حجم تحلیل بیش از ۶۴ کیلوبایت است."
+          : e === 400
+            ? "محتوای تحلیل معتبر نیست. سقف ۱۵ اندیکاتور و ۲۰۰ ترسیم است."
+            : "ارتباط برقرار نشد. دوباره تلاش کنید.";
 }
 const button = "rounded-lg border border-hairline px-3 py-2 hover:bg-muted disabled:opacity-40";
 export function LayoutPanel({
@@ -88,7 +94,13 @@ export function LayoutPanel({
   }, [apply, resume, setLayers]);
   function snapshot(): LayoutDoc {
     const { items, hidden } = model.current!.snapshot();
-    return { version: 1, indicators: values.current, items, hidden, hiddenLayers: layers.current };
+    return {
+      version: items.some((x) => isAdvanced(x.tool)) ? 2 : 1,
+      indicators: values.current,
+      items,
+      hidden,
+      hiddenLayers: layers.current,
+    };
   }
   useBlocker({
     shouldBlockFn: async () => {
@@ -194,7 +206,10 @@ export function LayoutPanel({
       } catch (e) {
         if (active && ticket === generation && e !== 404) {
           setError(failure(e));
-          if (e === 409) {
+          if (e === 426) {
+            writer.current?.pause();
+            setState("incompatible");
+          } else if (e === 409) {
             writer.current?.pause();
             setState("review");
           }

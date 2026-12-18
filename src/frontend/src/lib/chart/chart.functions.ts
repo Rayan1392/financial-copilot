@@ -15,13 +15,13 @@ export const getChartStatus = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .handler(async ({ context }) => {
     try {
-      return await financialCopilotServerApi<{ enabled: boolean }>(
+      return await financialCopilotServerApi<{ enabled: boolean; advancedDrawings?: boolean }>(
         context,
         "/api/v1/charts/status",
       );
     } catch {
       // An older API without the endpoint, or a failure: the chart stays hidden rather than breaking the page.
-      return { enabled: false };
+      return { enabled: false, advancedDrawings: false };
     }
   });
 

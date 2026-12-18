@@ -18,6 +18,7 @@ const assert = require("node:assert/strict");
     for (const touch of [false, true]) {
       const page = await browser.newPage({
         viewport: { width: touch ? 390 : 1200, height: 700 },
+        deviceScaleFactor: touch ? 2 : 1,
         isMobile: touch,
         hasTouch: touch,
       });
@@ -62,6 +63,7 @@ const assert = require("node:assert/strict");
           loadOlder: async () => ({ bars: [], hasMore: false }),
         });
         window.m = new Api.DrawingSession();
+        m.configure(true);
         a.bindDrawings(m, touch);
       }, touch);
       await page.waitForTimeout(500);
@@ -80,6 +82,13 @@ const assert = require("node:assert/strict");
         verticalStraightLine: 1,
         parallelStraightLine: 3,
         fibonacciLine: 2,
+        rectangle: 2,
+        note: 1,
+        priceRange: 2,
+        dateRange: 2,
+        longPosition: 3,
+        shortPosition: 3,
+        fibExtension: 2,
       })) {
         await page.evaluate((t) => m.begin(t), tool);
         const coords = [
@@ -87,10 +96,20 @@ const assert = require("node:assert/strict");
           [touch ? 195 : 820, 215],
           [touch ? 175 : 700, 140],
         ];
+        // A real toolbar selection separates successive clicks at the same coordinate.
+        if (tool === "priceRange" && !touch) await page.waitForTimeout(550);
+        if (tool.endsWith("Position")) {
+          coords[0][1] = 285;
+          coords[1][1] = tool === "longPosition" ? 390 : 160;
+          coords[2][1] = tool === "longPosition" ? 160 : 390;
+        }
         for (const [x, y] of coords.slice(0, count)) await click(x, y);
+        assert.deepEqual(errors, []);
         const state = await page.evaluate(() => m.snapshot());
         console.log(touch, tool, state.items.length, state.pending?.points.length, state.notice);
-        if (touch) {
+        if (tool === "note")
+          await page.evaluate(() => m.saveNote(m.snapshot().pending.id, "می‌خرم <b>"));
+        else if (touch) {
           assert.equal(state.pending?.points.length, count);
           await page.evaluate(() => m.finish());
         }
@@ -128,7 +147,7 @@ const assert = require("node:assert/strict");
       await page.waitForTimeout(250);
       await page.evaluate(() => m.toggle());
       await page.waitForTimeout(250);
-      assert.equal(await page.evaluate(() => m.snapshot().items.length), 6);
+      assert.equal(await page.evaluate(() => m.snapshot().items.length), 13);
       assert.deepEqual(errors, []);
       await page.close();
     }

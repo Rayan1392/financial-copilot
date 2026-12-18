@@ -168,3 +168,7 @@ Verify stale revisions cannot overwrite a second device, no C3 activation occurs
 Missing dates or ambiguous adjustments block restore. Retain the original for review.
 On permanent user erasure include ChartLayouts by both TenantId and OwnerId, including deleted rows
 which retain revision metadata for retry safety. Never log document contents.
+
+## Advanced chart drawings (215 C2.3)
+
+Deploy the API and web reader with TECHNICAL_CHART_ADVANCED_DRAWINGS_ENABLED=false first. Confirm chart status advertises advancedDrawings and v1 layouts reopen. Enable separately from cloud layouts after device verification. New clients declare clientVersion 2. Advanced items require document v2. A 426 response stops saving and calls for a compatible client. To roll back, disable creation and keep the version-aware API and reader running. Do not downgrade to a writer that ignores document versions. Notes are private plain text inside chart documents. Magnet is local to the device and defaults off. No billing or plan changes.

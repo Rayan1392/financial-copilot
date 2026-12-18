@@ -1,5 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
+  Magnet,
+  Square,
+  Type,
+  ArrowUpDown,
+  CalendarDays,
+  TrendingDown,
+  ChartNoAxesCombined,
   MousePointer2,
   TrendingUp,
   MoveUpRight,
@@ -21,7 +28,40 @@ import {
 import { tools, type DrawingSession, type Tool } from "@/lib/chart/drawings";
 import { toPersianDigits } from "@/lib/format/persian";
 
+import { isAdvanced, validNote } from "@/lib/chart/advanced-drawings";
+import { getChartStatus } from "@/lib/chart/chart.functions";
+function NoteEditor({ initial, save }: { initial: string; save: (value: string) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div className="flex w-full flex-wrap gap-1">
+      <textarea
+        dir="auto"
+        aria-label="متن یادداشت"
+        placeholder="حداکثر ۲۰۰ نویسه در ۴ خط"
+        className="min-w-0 flex-1 rounded border bg-background p-2 text-base"
+        rows={3}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button
+        type="button"
+        className="px-2 text-primary disabled:opacity-40"
+        disabled={!validNote(value.trim()) || value.trim() === initial}
+        onClick={() => save(value)}
+      >
+        ثبت یادداشت
+      </button>
+    </div>
+  );
+}
 const icons = {
+  rectangle: Square,
+  note: Type,
+  priceRange: ArrowUpDown,
+  dateRange: CalendarDays,
+  longPosition: TrendingUp,
+  shortPosition: TrendingDown,
+  fibExtension: ChartNoAxesCombined,
   segment: TrendingUp,
   rayLine: MoveUpRight,
   horizontalStraightLine: Minus,
@@ -38,6 +78,19 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
     model.snapshot,
     model.snapshot,
   );
+  useEffect(() => {
+    let active = true;
+    void getChartStatus()
+      .then((s) => {
+        if (active) model.configure(s.enabled && s.advancedDrawings === true);
+      })
+      .catch(() => {
+        if (active) model.configure(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [model]);
   const item = items.find((d) => d.id === selected);
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -81,41 +134,62 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
       >
         <MousePointer2 size={18} />
       </button>
-      {(Object.keys(tools) as Tool[]).map((tool) => {
-        const Icon = icons[tool],
-          label = tools[tool][0];
-        return (
-          <button
-            type="button"
-            className={button}
-            key={tool}
-            title={label}
-            aria-label={label}
-            aria-pressed={draft?.tool === tool}
-            onClick={() => {
-              model.begin(tool);
-              setOpen(false);
-              setPalette(false);
-            }}
-          >
-            <Icon size={20} />
-            {touch && (
-              <span className="text-[10px] whitespace-nowrap">
-                {
+      {model.advanced && (
+        <button
+          type="button"
+          aria-label="آهنربا"
+          title="آهنربا"
+          aria-pressed={model.magnet}
+          className={button}
+          onClick={() => model.toggleMagnet()}
+        >
+          <Magnet size={18} />
+        </button>
+      )}
+      {(Object.keys(tools) as Tool[])
+        .filter((t) => model.advanced || !isAdvanced(t))
+        .map((tool) => {
+          const Icon = icons[tool],
+            label = tools[tool][0];
+          return (
+            <button
+              type="button"
+              className={button}
+              key={tool}
+              title={label}
+              aria-label={label}
+              aria-pressed={draft?.tool === tool}
+              onClick={() => {
+                model.begin(tool);
+                setOpen(false);
+                setPalette(false);
+              }}
+            >
+              <Icon size={20} />
+              {touch && (
+                <span className="text-[10px] whitespace-nowrap">
                   {
-                    segment: "روند",
-                    rayLine: "نیم‌خط",
-                    horizontalStraightLine: "افقی",
-                    verticalStraightLine: "عمودی",
-                    parallelStraightLine: "کانال",
-                    fibonacciLine: "فیبو",
-                  }[tool]
-                }
-              </span>
-            )}
-          </button>
-        );
-      })}
+                    {
+                      rectangle: "مستطیل",
+                      note: "یادداشت",
+                      priceRange: "قیمت",
+                      dateRange: "زمان",
+                      longPosition: "خرید",
+                      shortPosition: "فروش فرضی",
+                      fibExtension: "امتداد",
+                      segment: "روند",
+                      rayLine: "نیم‌خط",
+                      horizontalStraightLine: "افقی",
+                      verticalStraightLine: "عمودی",
+                      parallelStraightLine: "کانال",
+                      fibonacciLine: "فیبو",
+                    }[tool]
+                  }
+                </span>
+              )}
+            </button>
+          );
+        })}
       <span className="shrink-0 border-b border-hairline" />
       <button
         type="button"
@@ -192,13 +266,17 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
           {draft && (
             <div role="status" className="px-2">
               <strong>
-                {tools[draft.tool][0]} ·{" "}
+                {tools[draft.tool][0]}{" "}
+                {draft.tool.endsWith("Position") && ["ورود", "حد ضرر", "هدف"][step - 1]} ·{" "}
                 {toPersianDigits("نقطه " + step + " از " + tools[draft.tool][1])}
               </strong>
               <p className="text-muted-foreground">{notice}</p>
             </div>
           )}
-          {pending && (
+          {pending?.tool === "note" && (
+            <NoteEditor key={pending.id} initial="" save={(v) => model.saveNote(pending.id, v)} />
+          )}
+          {pending && pending.tool !== "note" && (
             <button
               type="button"
               className="flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-primary-foreground"
@@ -213,8 +291,30 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
               {notice}
             </span>
           )}
-          {item && (
+          {item && !model.advanced && isAdvanced(item.tool) && <span>فقط خواندنی</span>}
+          {item && (model.advanced || !isAdvanced(item.tool)) && (
             <>
+              {item.tool === "note" && !item.locked && (
+                <NoteEditor
+                  key={item.id + item.text}
+                  initial={item.text ?? ""}
+                  save={(v) => model.saveNote(item.id, v)}
+                />
+              )}
+              {item.tool === "rectangle" && (
+                <select
+                  aria-label="شفافیت رنگ زمینه"
+                  disabled={item.locked}
+                  value={item.opacity ?? 0.18}
+                  onChange={(e) => model.edit(item.id, { opacity: Number(e.target.value) })}
+                >
+                  {[0, 0.1, 0.18, 0.3, 0.5, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {toPersianDigits(Math.round(n * 100) + "٪")}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 className={button}

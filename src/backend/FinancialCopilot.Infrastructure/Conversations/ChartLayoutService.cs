@@ -12,7 +12,7 @@ public sealed record LayoutResult(int Status, object? Value = null);
 public sealed class ChartLayoutService(ConversationDbContext db, IBillableAccountResolver accounts,
     ISubscriptionPlanRepository plans, LayoutAnchors anchors)
 {
-    public async Task<LayoutResult> ExecuteAsync(CurrentActor actor, LayoutRequest r, CancellationToken ct)
+    public async Task<LayoutResult> ExecuteAsync(CurrentActor actor, LayoutRequest r, CancellationToken ct, bool advanced = false)
     {
         if (actor.UserId is not Guid owner || owner == Guid.Empty || actor.ApiClientId.HasValue) return new(403);
         var tenant = actor.TenantId;
@@ -44,6 +44,15 @@ public sealed class ChartLayoutService(ConversationDbContext db, IBillableAccoun
         if (slot && (!paid || !ChartDocument.ValidContext(r.Context))) return new(403);
         var row = slot ? await active.SingleOrDefaultAsync(x => x.Slot == r.Context, ct)
             : await rows.SingleOrDefaultAsync(x => x.Id == r.Id, ct);
+        int storedVersion = 1;
+        if (row is { Deleted: false })
+        {
+            using var existing = JsonDocument.Parse(row.Document);
+            if (!existing.RootElement.TryGetProperty("version", out var version) ||
+                version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out storedVersion) ||
+                storedVersion is not (1 or 2) || storedVersion > r.ClientVersion)
+                return new(426);
+        }
         if (!writing)
         {
             if (row is null && slot) return new(200, new { revision = 0 });
@@ -106,6 +115,9 @@ public sealed class ChartLayoutService(ConversationDbContext db, IBillableAccoun
                 try { document = payload.Deserialize<ChartDocument>(ChartDocument.Json); }
                 catch (JsonException) { return new(400); }
                 if (document is null || !document.Valid(row.Kind == "template")) return new(400);
+                if (storedVersion == 2 && document.Version == 1)
+                    document = document with { Version = 2 };
+                if (document.Version == 2 && (!advanced || r.ClientVersion < 2)) return new(426);
                 var result = await anchors.ResolveAsync(document, row.Context, null, ct);
                 if (result.Review) return new(409, new { review = true });
                 row.Document = JsonSerializer.Serialize(document, ChartDocument.Json);

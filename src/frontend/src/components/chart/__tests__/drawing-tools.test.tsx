@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { DrawingSession } from "@/lib/chart/drawings";
 import { DrawingTools } from "../drawing-tools";
 
+vi.mock("@/lib/chart/chart.functions", () => ({
+  getChartStatus: async () => ({ enabled: true, advancedDrawings: true }),
+}));
 const button = (name: string) => screen.getByRole("button", { name });
 function place(model: DrawingSession, touch: boolean) {
   const id = model.snapshot().draft!.id;
@@ -52,4 +55,16 @@ describe("drawing controls", () => {
     }
     expect(m.snapshot().items).toHaveLength(1);
   });
+});
+
+it("offers explicit plain text save for pending notes", async () => {
+  const m = new DrawingSession();
+  render(<DrawingTools model={m} touch={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: "یادداشت" }));
+  act(() => m.complete(m.snapshot().draft!.id, [{ date: "2026-01-01", price: 10 }], true));
+  const box = screen.getByRole("textbox");
+  fireEvent.change(box, { target: { value: "متن <b>" } });
+  fireEvent.keyDown(box, { key: "Delete" });
+  fireEvent.click(button("ثبت یادداشت"));
+  expect(m.snapshot().items[0].text).toBe("متن <b>");
 });

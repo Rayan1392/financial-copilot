@@ -1,6 +1,6 @@
 # Design Proposal: Semantic front door: one LLM reading decides what every question means
 
-Status: Proposed — not approved (Gate A pending)
+Status: Gate A: Approved by Kamran on 2026-12-18 (card «تأیید Gate A»: design with the proposed answers to OQ-A…OQ-H, §11)
 
 | Field | Value |
 |---|---|
@@ -97,9 +97,11 @@ rules spread across the gate.
 
 ### 3.5 Structured bypass (no model)
 
-Only inputs that are not language skip the model: a tapped suggestion (`SuggestedActionId`), a message made only
-of 1–3 symbols (symbol card / comparison card), and the answer to a pending one-slot question when it resolves
-exactly (a symbol). Everything else goes through the front door.
+Only inputs that are not language skip the model: a tapped suggestion (`SuggestedActionId`) and the answer to a
+pending one-slot question when it resolves exactly (a symbol). Everything else goes through the front door,
+**including a message made only of symbols** (OQ-G): deciding that «فولاد» or «خودرو» is "only a symbol" is itself a
+fixed rule. Phase 0 measures the latency of bare-symbol messages; if it is too high, the owner decides again with the
+numbers.
 
 ### 3.6 Model, cost, latency
 
@@ -172,12 +174,20 @@ symbol with data, max 3, free when there is no data (OQ-C).
 3. **Extend the hybrid interpreter**: it picks a capability but not typed parameters, so capabilities re-parse text. It was designed as a fallback after rules.
 4. **Embedding/classifier router**: cheaper, but cannot extract parameters or handle multi-intent and follow-ups. It would need rules again.
 
-## 11. Open questions (proposed answers)
+## 11. Open questions (answered at Gate A, 2026-12-18: all as proposed)
 
-- **OQ-A** Shadow on 100% of turns in phase 1? Proposed: yes (about $0.15/day).
-- **OQ-B** After phase 3, model unavailable: "temporarily unavailable" reply (proposed), or keep a minimal old route
-  for the top 5 question kinds.
-- **OQ-C** `market.value` credits: 1 per symbol with data, max 3, free without data.
-- **OQ-D** Corpus labelling: I label ~500 questions and the owner spot-checks 50 (proposed), or the owner labels.
-- **OQ-E** Domain order in phase 2: market data first (proposed, the owner's current pain).
-- **OQ-F** Reading the prod admin logs for the corpus needs the owner's admin session in the browser (read-only, paced at the 60 req/min limit).
+Recorded in `specs/open-questions.md` as OQ-634…OQ-641.
+
+- **OQ-A** (OQ-634) Shadow on 100% of turns in phase 1: **yes** (about $0.15/day).
+- **OQ-B** (OQ-635) After phase 3, model unavailable: **"temporarily unavailable" reply**; no minimal old route.
+- **OQ-C** (OQ-636) `market.value` credits: **1 per symbol with data, max 3, free without data**.
+- **OQ-D** (OQ-637) Corpus labelling: **the agent labels ~500 questions; the owner checks 50 random questions plus
+  every disagreement** between the front door's reading, today's route and the gold label (so the gold does not
+  drift towards the model's own reading).
+- **OQ-E** (OQ-638) Domain order in phase 2: **market data first**.
+- **OQ-F** (OQ-639) Corpus collection: the owner's admin session in Claude in Chrome (profile «Browser 1»; the
+  desktop app's built-in browser is not signed in), **read-only GETs, at most 60 requests per minute**.
+- **OQ-G** (OQ-640) A message made only of symbols: **goes through the front door** (§3.5); phase 0 reports its
+  latency.
+- **OQ-H** (OQ-641) Live model calls of the offline replay: **the agent prepares the run, the owner starts it** (or
+  allows the agent explicitly in the thread). Tests never call a live model.

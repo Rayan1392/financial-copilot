@@ -2379,6 +2379,8 @@ public static class ServiceCollectionExtensions
             FinancialCopilot.Infrastructure.Financial.Technical.EfCoreChartStructureReader>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Chart.ChartStructureBilling>();
         services.AddScoped<FinancialCopilot.Application.FinancialData.Technical.Chart.ChartStructureQuery>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Conversations.LayoutAnchors>();
+        services.AddScoped<FinancialCopilot.Infrastructure.Conversations.ChartLayoutService>();
         services.AddScoped(provider => new FinancialCopilot.Application.FinancialData.Technical.Chart.ChartBarsQuery(
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup>(),
             provider.GetRequiredService<FinancialCopilot.Application.FinancialData.Technical.Engine.TechnicalInputReader>(),

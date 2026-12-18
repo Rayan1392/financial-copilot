@@ -27,7 +27,9 @@ export const getChartStatus = createServerFn({ method: "GET" })
 
 const barsInput = z.object({
   symbol: z.string().trim().min(1).max(40).optional(),
-  insCode: z.number().int().positive().optional(),
+  insCode: z
+    .union([z.number().int().positive(), z.string().regex(/^[1-9][0-9]{0,18}$/)])
+    .optional(),
   tf: z.enum(["D", "W", "M"]).default("D"),
   basis: z.enum(["adjusted", "raw"]).default("adjusted"),
   before: z
@@ -97,5 +99,37 @@ export const openStructure = createServerFn({ method: "POST" })
       if (error instanceof FinancialCopilotApiError && error.status === 402)
         return { status: "Insufficient" as const, data: null };
       throw error;
+    }
+  });
+
+export const layoutRequest = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: { action: string; body: string }) =>
+    z
+      .object({
+        action: z.enum([
+          "list",
+          "open",
+          "slot",
+          "create",
+          "autosave",
+          "replace",
+          "delete",
+          "rename",
+          "choose",
+        ]),
+        body: z.string().max(100000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ context, data }) => {
+    try {
+      const value = await financialCopilotServerApi<unknown>(context, "/api/v1/charts/layouts", {
+        method: "POST",
+        body: JSON.stringify({ ...JSON.parse(data.body), action: data.action }),
+      });
+      return { code: 200, json: JSON.stringify(value) };
+    } catch (error) {
+      return { code: error instanceof FinancialCopilotApiError ? error.status : 503, json: "" };
     }
   });

@@ -2,7 +2,7 @@
 
 ## Feature Folder
 
-`215-technical-chart/phase-c2-2-layouts` — Gate A approved by Kamran 2026-12-18. Gate B pending.
+`215-technical-chart/phase-c2-2-layouts` — Gate A approved by Kamran 2026-12-18. Gate B approved by Kamran on 2026-12-18.
 
 ## Layers / Area
 

@@ -2,6 +2,8 @@
 
 Status: Approved at Gate A by Kamran on 2026-12-18 (decision card, 15:42 UTC): option «پاسخ تک‌نماد با موتور فیلتر، ۱ اعتبار».
 
+Superseded 2026-12-18: owner rejected the fixed-rule approach; see `../llm-first-market-questions/design-proposal.md`.
+
 ## Problem
 
 The owner asked on prod (2026-12-18):

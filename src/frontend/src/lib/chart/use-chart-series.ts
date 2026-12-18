@@ -33,7 +33,7 @@ export function useChartSeries(
   const [state, setState] = useState<ChartSeriesState>({ status: "loading" });
   const [latest, setLatest] = useState<ChartSeriesHandle["latest"]>(null);
   const [attempt, setAttempt] = useState(0);
-  const insCode = useRef<number | null>(null);
+  const insCode = useRef<string | number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -47,7 +47,7 @@ export function useChartSeries(
           setState({ status: "notFound", reason: outcome.reason });
           return;
         }
-        insCode.current = outcome.page.instrument.insCode;
+        insCode.current = outcome.page.instrument.insCodeKey ?? outcome.page.instrument.insCode;
         setState({ status: "ready", page: outcome.page });
         const live = outcome.page.live;
         setLatest({
@@ -100,7 +100,11 @@ export function useChartSeries(
         if (model?.hasHistory && outcome.page.version !== revision) {
           // A new quote changes the version too. Compare closed bars before invalidating.
           const check = await getChartBars({
-            data: { insCode: ready.instrument.insCode, tf: timeframe, basis },
+            data: {
+              insCode: ready.instrument.insCodeKey ?? ready.instrument.insCode,
+              tf: timeframe,
+              basis,
+            },
           });
           if (!active || check.kind !== "ok" || documentKey(check.page) !== documentKey(ready))
             return;

@@ -1,3 +1,5 @@
+import { LayoutPanel } from "@/components/chart/layout-panel";
+import { documentKey } from "@/lib/chart/drawings";
 import { StructurePanel, useStructure } from "@/components/chart/structure-panel";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -38,8 +40,15 @@ function MobileChart() {
   const router = useRouter();
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { drawingSessions, series, indicators, setIndicators, showLimits, setShowLimits } =
-    useChartPage(symbol, timeframe, basis);
+  const {
+    drawingSessions,
+    series,
+    indicators,
+    setIndicatorsState,
+    setIndicators,
+    showLimits,
+    setShowLimits,
+  } = useChartPage(symbol, timeframe, basis);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const page = series.state.status === "ready" ? series.state.page : null;
@@ -95,7 +104,7 @@ function MobileChart() {
               options={TIMEFRAMES}
               onChange={(tf) =>
                 void navigate({
-                  search: { ...search, tf: tf === "D" ? undefined : tf },
+                  search: { ...search, tf },
                   replace: true,
                 })
               }
@@ -106,7 +115,7 @@ function MobileChart() {
               options={BASES}
               onChange={(value) =>
                 void navigate({
-                  search: { ...search, basis: value === "adjusted" ? undefined : value },
+                  search: { ...search, basis: value },
                   replace: true,
                 })
               }
@@ -114,6 +123,42 @@ function MobileChart() {
           </div>
         </header>
       )}
+      {page && (
+        <LayoutPanel
+          key={documentKey(page)}
+          context={documentKey(page)}
+          sessions={drawingSessions}
+          indicators={indicators}
+          hiddenLayers={structure.hidden}
+          setLayers={structure.setHidden}
+          apply={setIndicatorsState}
+          jump={(symbol, key) => {
+            const [, tf, mode] = key.split("/");
+            void navigate({
+              params: { symbol },
+              search: {
+                tf: tf === "Monthly" ? "M" : tf === "Weekly" ? "W" : "D",
+                basis: mode === "Raw" ? "raw" : "adjusted",
+              },
+            });
+          }}
+          resume={
+            search.tf || search.basis
+              ? undefined
+              : (last) => {
+                  const [, tf, mode] = last.split("/");
+                  void navigate({
+                    replace: true,
+                    search: {
+                      tf: tf === "Monthly" ? "M" : tf === "Weekly" ? "W" : "D",
+                      basis: mode === "Raw" ? "raw" : "adjusted",
+                    },
+                  });
+                }
+          }
+        />
+      )}
+
       <main className="relative min-h-0 flex-1">
         {series.state.status === "loading" && <Skeleton className="absolute inset-3" />}
         {series.state.status === "error" && (

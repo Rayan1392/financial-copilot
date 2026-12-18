@@ -4,6 +4,7 @@ namespace FinancialCopilot.Infrastructure.Conversations.Persistence;
 
 public sealed class ConversationDbContext(DbContextOptions<ConversationDbContext> options) : DbContext(options)
 {
+    public DbSet<ChartLayoutRow> ChartLayouts => Set<ChartLayoutRow>();
     public DbSet<ConversationRow> Conversations => Set<ConversationRow>();
 
     public DbSet<MessageRow> Messages => Set<MessageRow>();

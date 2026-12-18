@@ -1,3 +1,4 @@
+using FinancialCopilot.Infrastructure.Conversations;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -112,6 +113,26 @@ public sealed class ChartsController(
         await IsOpenAsync() && (access.Audience == ChartAudience.All ||
             access.Audience == ChartAudience.Admins &&
             (await authorization.AuthorizeAsync(User, AuthorizationPolicies.DataAdmin)).Succeeded);
+
+    [HttpPost("layouts")]
+    [RequestSizeLimit(100000)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Layouts([FromBody] LayoutRequest request,
+        [FromServices] ChartLayoutService layouts, [FromServices] ICurrentActorContext actor,
+        [FromServices] IConfiguration config,
+        [FromServices] FinancialCopilot.Application.FinancialData.Technical.Overview.ITechnicalInstrumentLookup instruments,
+        CancellationToken ct)
+    {
+        if (!config.GetValue<bool>("TechnicalChart:LayoutsEnabled") || !await IsOpenAsync()) return NotFound();
+        if (request.Action == "autosave" || (request.Action is "create" or "replace" && request.Kind != "template"))
+        {
+            if (!ChartDocument.ValidContext(request.Context)) return BadRequest();
+            var code = long.Parse(request.Context!.Split('/')[0]);
+            if (await instruments.FindByCodeAsync(code, ct) is null) return BadRequest();
+        }
+        var result = await layouts.ExecuteAsync(actor.Actor, request, ct);
+        return StatusCode(result.Status, result.Value);
+    }
 
     private async Task<bool> IsOpenAsync() =>
         settings.Audience switch

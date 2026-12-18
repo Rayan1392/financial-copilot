@@ -47,12 +47,12 @@ Status: **Gate B approved by Kamran on 2026-12-17 15:22 UTC** (card «تأیید
 
 - [x] 5.1 Symbol card chip «نمودار X» (snapshot chips + symbol menu `symbol-prompts.ts`) opening the chart route (no chat message, no credit). Done as a link, not a backend chip (a chip sends a chat message): «نمودار» on the symbol card header (`ChartLink` slot, picture view untouched), «نمودار X» first in the desktop symbol menu and the mobile symbol sheet; all hidden unless `GET charts/status` says enabled.
 - [x] 5.2 Technical overview card link «نمودار»; watchlist row action (web + mobile). Done: «نمودار تعاملی» on the technical overview card; watchlist rows open the symbol sheet, which carries the chart row.
-- [~] 5.3 Guide: one short section in `/technical-guide` and the product guide topic. Deferred to launch (6.x): the guides are public, so the section ships with the switch going to All.
+- [x] 5.3 Guide: one short section in `/technical-guide` and the product guide topic. Deferred to launch (6.x): the guides are public, so the section ships with the switch going to All. Done at launch (2026-12-18): `/technical-guide#chart`, product guide «تحلیل تکنیکال» step, help corpus regenerated.
 
 ### 6. Launch
 
 - [ ] 6.1 Verify AC-1 … AC-7 on prod data with the switch on for admins only (owner), then for all.
-- [ ] 6.2 CHANGELOG Added line (Persian) when the owner turns the switch on.
+- [x] 6.2 CHANGELOG Added line (Persian) when the owner turns the switch on. Owner set All by 2026-12-18 15:10 UTC; Added line under [Unreleased].
 - [x] 6.3 `docs/technical-analysis.md` runbook: switch, API, cache, limits. Section «Sapio chart» in `docs/technical-analysis.md`.
 
 ## Deviations from the plan (implementation)

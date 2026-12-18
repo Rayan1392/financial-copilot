@@ -145,3 +145,26 @@ Use the left rail on desktop or «ابزار ترسیم» in the mobile chart. P
 The mounted chart page holds up to 200 objects per instrument, timeframe and price basis and 50 undo steps. Reloading or leaving clears the session. Older anchors appear only after their bars load. When a series version changes, a drawing session compares overlapping closed OHLC bars before clearing corrected history. An ordinary newest-bar refresh does not erase drawings. No paid structure request is needed. The visibility button affects only manual drawings.
 
 For a Chrome check run `node scripts/drawing-smoke.cjs` from `src/frontend`. This uses synthetic bars and the real KLineChart adapter. Verify actual Telegram/Bale gestures separately.
+
+### Feature 215 C2.2 — private saved charts
+
+The C2.1 session-only behavior above remains the fallback. Apply the Conversations migration
+`20261218155640_Feature215ChartLayouts` first. The default `TECHNICAL_CHART_LAYOUTS_ENABLED=false`
+maps to `TechnicalChart__LayoutsEnabled` in the API. A true value also requires chart audience access
+and a signed-in user. On staging, check with the chart audience set to Admins before widening access.
+Do not change the existing production chart audience just to test layouts. To roll back, disable the
+layout flag and recreate the API. Keep the table. The Down migration drops private documents.
+
+Use «تحلیل‌ها و قالب‌ها» on either interactive chart route. Free has one reusable indicator-only template.
+Plus, Pro and Max have 10, 20 and 50 combined templates and named charts. Their autosaved slots are
+separate and free. Saving a named snapshot is explicit. Opening it replaces the working copy after confirmation.
+Switch to the matching instrument/timeframe/basis from the list before opening another context.
+Confirm «ذخیره شد» before closing the WebView. Unacknowledged edits live in memory only.
+An expired subscription stops chart writes. Previous snapshots stay readable and deletable.
+
+Private POST /api/v1/charts/layouts uses list, slot, open, create, autosave, choose, rename, replace and
+delete actions. Copy uses a new create with its own ID. Test linked devices and two independent identities.
+Verify stale revisions cannot overwrite a second device, no C3 activation occurs and no credits move.
+Missing dates or ambiguous adjustments block restore. Retain the original for review.
+On permanent user erasure include ChartLayouts by both TenantId and OwnerId, including deleted rows
+which retain revision metadata for retry safety. Never log document contents.

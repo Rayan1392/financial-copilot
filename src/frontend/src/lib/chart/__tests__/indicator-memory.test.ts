@@ -58,7 +58,13 @@ describe("indicator memory", () => {
 describe("chart routes", () => {
   it("accepts only known timeframe and basis values", () => {
     expect(validateChartSearch({ tf: "W", basis: "raw" })).toEqual({ tf: "W", basis: "raw" });
-    expect(validateChartSearch({ tf: "X", basis: "adjusted" })).toEqual({});
+    expect(validateChartSearch({ tf: "X", basis: "unknown" })).toEqual({});
+    // Explicit defaults must override a previously saved weekly/raw working slot.
+    expect(validateChartSearch({ tf: "X", basis: "adjusted" })).toEqual({ basis: "adjusted" });
+    expect(validateChartSearch({ tf: "D", basis: "adjusted" })).toEqual({
+      tf: "D",
+      basis: "adjusted",
+    });
   });
 
   it("maps the web chart to the phone chart and back", () => {

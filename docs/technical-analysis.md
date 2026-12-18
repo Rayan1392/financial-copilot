@@ -137,3 +137,11 @@ GET /api/v1/charts/structure/status returns enabled and creditsPerSymbolPerDay. 
 - Structure screening requires the V2 technical screener, chart audience All, StructureEnabled and structure audience All. Chat does not infer a dashboard administrator role. Keep public access off until the labelled quality review. Screening retains the existing screen tariff.
 - Compare «کدام سهم‌ها نزدیک حمایت هستند» (2% default), «نمادهایی که امروز مقاومت را شکستند» and «سهم‌هایی که به مقاومت پولبک زدند» against the daily snapshot and its exact published structure revision. The default event window is five market sessions. A revised snapshot must never borrow the previous revision. Check unchanged RSI and sales-trend routes separately.
 - To disable structure analysis set TECHNICAL_STRUCTURE_ENABLED=false and recreate the affected services. The free marker preference and basic chart remain independent. No extra migration for these consumers.
+
+### Feature 215 C2.1 — manual drawings
+
+Use the left rail on desktop or «ابزار ترسیم» in the mobile chart. Place one point for horizontal/vertical lines, two for trend lines, rays and Fibonacci retracement, three for a parallel channel. On touch, use «پایان» to accept the preview or «لغو» to discard it. Select a drawing to move, restyle, lock or delete it. Escape cancels placement. Delete removes an unlocked selection. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z undo and redo.
+
+The mounted chart page holds up to 200 objects per instrument, timeframe and price basis and 50 undo steps. Reloading or leaving clears the session. Older anchors appear only after their bars load. When a series version changes, a drawing session compares overlapping closed OHLC bars before clearing corrected history. An ordinary newest-bar refresh does not erase drawings. No paid structure request is needed. The visibility button affects only manual drawings.
+
+For a Chrome check run `node scripts/drawing-smoke.cjs` from `src/frontend`. This uses synthetic bars and the real KLineChart adapter. Verify actual Telegram/Bale gestures separately.

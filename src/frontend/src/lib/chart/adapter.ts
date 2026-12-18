@@ -28,6 +28,7 @@ export interface ChartSeriesSource {
 
 export interface ChartAdapter {
   /** Replaces the series (new symbol, timeframe or basis). */
+  bindDrawings(session: import("./drawings").DrawingSession, touch: boolean): () => void;
   load(source: ChartSeriesSource): void;
   /** Replaces or appends the newest bar (today's refresh). */
   upsertBar(bar: ChartBar): void;

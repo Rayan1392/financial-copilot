@@ -1,0 +1,187 @@
+import type { ChartBar, ChartBarsPage } from "./types";
+
+export const tools = {
+  segment: ["خط روند", 2],
+  rayLine: ["نیم‌خط", 2],
+  horizontalStraightLine: ["خط افقی", 1],
+  verticalStraightLine: ["خط عمودی", 1],
+  parallelStraightLine: ["کانال موازی", 3],
+  fibonacciLine: ["فیبوناچی اصلاحی", 2],
+} as const;
+export type Tool = keyof typeof tools;
+export type Anchor = { date: string; price: number };
+export type Drawing = {
+  id: string;
+  tool: Tool;
+  points: Anchor[];
+  color: string;
+  width: number;
+  dashed: boolean;
+  locked: boolean;
+};
+export const levels = [0, 23.6, 38.2, 50, 61.8, 78.6, 100];
+export const retracement = (start: number, end: number, percent: number) =>
+  end + ((start - end) * percent) / 100;
+export const documentKey = (page: ChartBarsPage) =>
+  [page.instrument.insCode, page.timeframe, page.basis].join("/");
+export function validDrawing(tool: Tool, points: Anchor[], index: (date: string) => number) {
+  if (
+    points.length !== tools[tool][1] ||
+    points.some((p) => !Number.isFinite(p.price) || index(p.date) < 0)
+  )
+    return false;
+  const [a, b, c] = points;
+  if (!b) return true;
+  const dx = index(b.date) - index(a.date),
+    dy = b.price - a.price;
+  if (!dx && !dy) return false;
+  if (tool === "fibonacciLine") return dy !== 0;
+  return !c || Math.abs(dx * (c.price - a.price) - dy * (index(c.date) - index(a.date))) > 1e-8;
+}
+export function historyChanged(previous: Map<string, string>, bars: ChartBar[], latest: string) {
+  let changed = false;
+  for (const bar of bars) {
+    if (bar.date >= latest) continue;
+    const signature = [bar.open, bar.high, bar.low, bar.close].join("/");
+    if (previous.has(bar.date) && previous.get(bar.date) !== signature) changed = true;
+    previous.set(bar.date, signature);
+  }
+  return changed;
+}
+
+type State = {
+  items: Drawing[];
+  selected?: string;
+  draft?: Drawing;
+  pending?: Drawing;
+  hidden: boolean;
+  notice?: string;
+  step: number;
+};
+const empty = (): State => ({ items: [], hidden: false, step: 1 });
+let serial = 0;
+export class DrawingSession {
+  private state = empty();
+  private past: Drawing[][] = [];
+  private future: Drawing[][] = [];
+  private listeners = new Set<() => void>();
+  private prices = new Map<string, string>();
+  private latest = "";
+  get hasHistory() {
+    return !!(
+      this.state.items.length ||
+      this.past.length ||
+      this.future.length ||
+      this.state.draft ||
+      this.state.pending
+    );
+  }
+  snapshot = () => this.state;
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  };
+  get canUndo() {
+    return this.past.length > 0;
+  }
+  get canRedo() {
+    return this.future.length > 0;
+  }
+  private update(change: Partial<State>) {
+    this.state = { ...this.state, ...change };
+    this.listeners.forEach((fn) => fn());
+  }
+  observe(bars: ChartBar[]) {
+    const last = bars.at(-1)?.date;
+    if (last && last > this.latest) this.latest = last;
+    if (historyChanged(this.prices, bars, this.latest)) {
+      this.past = [];
+      this.future = [];
+      this.state = empty();
+      this.update({ notice: "قیمت‌های تاریخی تغییر کردند. ترسیم‌های این نمودار پاک شدند." });
+      return true;
+    }
+    return false;
+  }
+  begin(tool: Tool) {
+    if (this.state.items.length >= 200) {
+      this.update({ notice: "حداکثر ۲۰۰ ترسیم مجاز است. ابتدا یک ترسیم را حذف کنید." });
+      return;
+    }
+    this.update({
+      hidden: false,
+      selected: undefined,
+      pending: undefined,
+      step: 1,
+      draft: {
+        id: "manual_" + ++serial,
+        tool,
+        points: [],
+        color: "#2785e8",
+        width: 2,
+        dashed: false,
+        locked: false,
+      },
+      notice: "ترسیم‌ها فقط تا وقتی این صفحه باز است باقی می‌مانند",
+    });
+  }
+  cancel = (notice?: string) =>
+    this.update({ draft: undefined, pending: undefined, selected: undefined, notice, step: 1 });
+  progress(id: string, step: number) {
+    if (this.state.draft?.id === id && step !== this.state.step) this.update({ step });
+  }
+  select(id?: string) {
+    if (!this.state.draft && !this.state.pending && id !== this.state.selected)
+      this.update({ selected: id, notice: undefined });
+  }
+  private commit(items: Drawing[], selected?: string) {
+    this.past = [...this.past.slice(-49), this.state.items];
+    this.future = [];
+    this.update({ items, selected, draft: undefined, pending: undefined, notice: undefined });
+  }
+  complete(id: string, points: Anchor[], touch: boolean) {
+    const d = this.state.draft;
+    if (d?.id !== id) return;
+    const item = { ...d, points };
+    if (touch) this.update({ draft: undefined, pending: item, notice: undefined });
+    else this.commit([...this.state.items, item], id);
+  }
+  finish() {
+    const d = this.state.pending;
+    if (d) this.commit([...this.state.items, { ...d }], d.id);
+  }
+  edit(id: string, change: Partial<Omit<Drawing, "id" | "tool">>) {
+    const old = this.state.items.find((d) => d.id === id);
+    if (!old || (old.locked && change.locked !== false)) return;
+    const next = { ...old, ...change };
+    if (JSON.stringify(old) === JSON.stringify(next)) return;
+    this.commit(
+      this.state.items.map((d) => (d === old ? next : d)),
+      id,
+    );
+  }
+  remove() {
+    const d = this.state.items.find((x) => x.id === this.state.selected);
+    if (d && !d.locked) this.commit(this.state.items.filter((x) => x !== d));
+  }
+  toggle() {
+    this.cancel();
+    this.update({ hidden: !this.state.hidden });
+  }
+  travel(redo: boolean) {
+    const from = redo ? this.future : this.past,
+      to = redo ? this.past : this.future;
+    const items = from.pop();
+    if (!items) return;
+    to.push(this.state.items);
+    this.update({
+      items,
+      draft: undefined,
+      pending: undefined,
+      selected: undefined,
+      notice: undefined,
+    });
+  }
+}

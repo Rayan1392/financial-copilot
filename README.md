@@ -344,3 +344,7 @@ implementation report: [specs/153-mobile-pwa-workspace/](specs/153-mobile-pwa-wo
 The Kotlin/Compose project is in [`src/android`](src/android/README.md). It uses the shared Sapio
 API and a separate native session transport for owned accounts. See the [Feature 176 plan](specs/176-native-android-app/tasks.md)
 for the status of TahlilApp sign-in and private beta verification.
+
+### Chart drawing tools
+
+See [manual drawing controls and session limits](docs/technical-analysis.md#feature-215-c21--manual-drawings). Drawing does not consume analysis credits.

@@ -1,6 +1,6 @@
 # Tasks: Free-form market and Codal questions go to the model planner first
 
-Status: Gate A: Approved by Kamran on 2026-12-18 — plan proposed, Gate B not approved
+Status: Rejected by the owner on 2026-12-18; superseded by `specs/217-semantic-front-door`.
 
 ## Feature Folder
 

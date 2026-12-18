@@ -1,6 +1,6 @@
 # Design Proposal: Free-form market and Codal questions go to the model planner first
 
-Status: Approved at Gate A by Kamran on 2026-12-18 (decision card, 15:53 UTC, «تأیید طرح برنامه‌ریز-اول»). Replaces the fixed-rule plan in `../symbol-trading-stats/` (BUG-172), which the owner rejected on 2026-12-18.
+Status: Rejected by the owner on 2026-12-18 (Gates A and B withdrawn 15:59 UTC); superseded by `specs/217-semantic-front-door/design-proposal.md`.
 
 ## Owner's goal (2026-12-18)
 

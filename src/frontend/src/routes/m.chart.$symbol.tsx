@@ -38,11 +38,8 @@ function MobileChart() {
   const router = useRouter();
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { series, indicators, setIndicators, showLimits, setShowLimits } = useChartPage(
-    symbol,
-    timeframe,
-    basis,
-  );
+  const { drawingSessions, series, indicators, setIndicators, showLimits, setShowLimits } =
+    useChartPage(symbol, timeframe, basis);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const page = series.state.status === "ready" ? series.state.page : null;
@@ -140,6 +137,8 @@ function MobileChart() {
         )}
         {page && (
           <ChartCanvas
+            drawingSessions={drawingSessions}
+            touch={true}
             layers={structure.layers}
             showLimits={showLimits}
             className="absolute inset-0"

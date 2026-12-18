@@ -38,11 +38,8 @@ function ChartPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
-  const { series, indicators, setIndicators, showLimits, setShowLimits } = useChartPage(
-    symbol,
-    timeframe,
-    basis,
-  );
+  const { drawingSessions, series, indicators, setIndicators, showLimits, setShowLimits } =
+    useChartPage(symbol, timeframe, basis);
   const [panelOpen, setPanelOpen] = useState(true);
   const [fullScreen, setFullScreen] = useState(false);
   const [query, setQuery] = useState(symbol);
@@ -173,6 +170,8 @@ function ChartPage() {
           )}
           {page && (
             <ChartCanvas
+              drawingSessions={drawingSessions}
+              touch={false}
               layers={structure.layers}
               showLimits={showLimits}
               className="absolute inset-0"

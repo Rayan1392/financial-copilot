@@ -1,3 +1,4 @@
+import { DrawingSession } from "@/lib/chart/drawings";
 import { useCallback, useEffect, useState } from "react";
 import type { ActiveIndicator } from "@/lib/chart/adapter";
 import { loadIndicators, saveIndicators } from "@/lib/chart/indicator-memory";
@@ -7,7 +8,8 @@ import { useLimitMarkers } from "./use-limit-markers";
 
 /** Feature 215 C1: state shared by the web and mobile chart pages (series + remembered indicators). */
 export function useChartPage(symbol: string, timeframe: ChartTimeframe, basis: ChartBasis) {
-  const series = useChartSeries(symbol, timeframe, basis);
+  const [drawingSessions] = useState(() => new Map<string, DrawingSession>());
+  const series = useChartSeries(symbol, timeframe, basis, drawingSessions);
   const [indicators, setIndicatorsState] = useState<ActiveIndicator[]>([]);
   useEffect(() => setIndicatorsState(loadIndicators()), []);
   const setIndicators = useCallback((next: ActiveIndicator[]) => {
@@ -15,5 +17,6 @@ export function useChartPage(symbol: string, timeframe: ChartTimeframe, basis: C
     saveIndicators(next);
   }, []);
   const limits = useLimitMarkers();
-  return { series, indicators, setIndicators, ...limits };
+
+  return { drawingSessions, series, indicators, setIndicators, ...limits };
 }

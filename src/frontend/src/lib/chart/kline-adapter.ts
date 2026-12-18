@@ -1,3 +1,11 @@
+import {
+  tools,
+  levels,
+  retracement,
+  validDrawing,
+  type DrawingSession,
+  type Drawing,
+} from "./drawings";
 import { drawStructure } from "./structure";
 import type { StructureLayer } from "@/lib/chart/structure";
 /**
@@ -9,6 +17,9 @@ import type { StructureLayer } from "@/lib/chart/structure";
 import {
   init,
   dispose,
+  registerOverlay,
+  type Overlay,
+  type OverlayCreate,
   registerIndicator,
   registerLocale,
   type Chart,
@@ -118,6 +129,56 @@ const INSTANCE_PALETTE = [
 function registerOnce() {
   if (registered) return;
   registered = true;
+  registerOverlay({
+    name: "sapioAnchor",
+    totalStep: 2,
+    createPointFigures({ coordinates }) {
+      return coordinates.map((p) => ({
+        type: "circle",
+        attrs: { ...p, r: 5 },
+        styles: { style: "fill", color: "#2785e8" },
+        ignoreEvent: true,
+      }));
+    },
+  });
+  registerOverlay({
+    name: "sapioRetracement",
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    createPointFigures({ coordinates, overlay, bounding }) {
+      if (coordinates.length < 2) return [];
+      const [a, b] = coordinates;
+      const start = overlay.points[0]?.value,
+        end = overlay.points[1]?.value;
+      if (start == null || end == null) return [];
+      const left = Math.max(0, Math.min(a.x, b.x));
+      return levels.flatMap((percent) => {
+        const y = retracement(a.y, b.y, percent);
+        const price = retracement(start, end, percent);
+        return [
+          {
+            type: "line",
+            attrs: {
+              coordinates: [
+                { x: left, y },
+                { x: bounding.width, y },
+              ],
+            },
+          },
+          {
+            type: "text",
+            ignoreEvent: true,
+            attrs: {
+              x: Math.max(3, Math.min(left + 5, bounding.width - 137)),
+              y: y - 2,
+              baseline: "bottom",
+              text: toPersianDigits(percent + "٪  ·  " + Math.round(price).toLocaleString("en-US")),
+            },
+          },
+        ];
+      });
+    },
+  });
   registerLocale("fa", {
     time: "زمان: ",
     open: "باز: ",
@@ -428,6 +489,9 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
   let byTimestamp = new Map<number, SapioBar>();
   let timeframe: ChartTimeframe = "D";
   let source: ChartSeriesSource | null = null;
+  let redraw: (() => void) | undefined;
+  let detach: (() => void) | undefined;
+  let session: DrawingSession | undefined;
   const applied = new Map<string, { key: string; indicatorId: string }>();
   let marksId: string | null = null;
   let markers: MarkerState = {
@@ -461,6 +525,195 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
   };
 
   return {
+    bindDrawings(model, touch) {
+      detach?.();
+      session = model;
+      const groupId = "sapio-manual";
+      const known = new Map<string, Drawing>();
+      let active = true;
+      const save = (item: Drawing, overlay: Overlay, draft: boolean) => {
+        if (!active) return;
+        const bars = chart.getDataList() as SapioBar[];
+        const points = overlay.points.map((p) => {
+          const bar = p.timestamp != null ? byTimestamp.get(p.timestamp) : bars[p.dataIndex ?? -1];
+          return { date: bar?.date ?? "", price: p.value ?? NaN };
+        });
+        if (
+          overlay.paneId !== CANDLE_PANE ||
+          !validDrawing(item.tool, points, (date) => bars.findIndex((b) => b.date === date))
+        ) {
+          known.delete(item.id);
+          chart.removeOverlay({ id: item.id });
+          model.cancel("نقاط متمایز روی کندل‌های نمودار قیمت انتخاب کنید.");
+          return;
+        }
+        // The native overlay already holds the moved anchors. Do not replace it during its own callback.
+        const current = model.snapshot().items.find((d) => d.id === item.id) ?? item;
+        known.set(item.id, { ...current, points });
+        if (draft) model.complete(item.id, points, touch);
+        else model.edit(item.id, { points });
+      };
+      const add = (item: Drawing, draft: boolean) => {
+        const id = item.id;
+        const config: OverlayCreate = {
+          id,
+          groupId,
+          paneId: CANDLE_PANE,
+          name: item.tool === "fibonacciLine" ? "sapioRetracement" : item.tool,
+          lock: item.locked || model.snapshot().pending?.id === id,
+          styles: {
+            line: { color: item.color, size: item.width, style: item.dashed ? "dashed" : "solid" },
+            text: { color: item.color },
+          },
+          onRightClick: (e) => e.preventDefault?.(),
+          onSelected: () => {
+            if (active) model.select(id);
+          },
+          onClick: () => {
+            if (active) model.select(id);
+          },
+          onDeselected: () => {
+            if (active && model.snapshot().selected === id) model.select();
+          },
+          onDrawing: ({ overlay }) => {
+            if (active) model.progress(id, overlay.currentStep);
+          },
+          onDrawEnd: ({ overlay }) => {
+            if (draft && model.snapshot().draft?.id === id) save(item, overlay, true);
+          },
+          onPressedMoveEnd: ({ overlay }) => save(item, overlay, false),
+        };
+        if (!draft)
+          config.points = item.points.map((p) => ({
+            timestamp: timestampOf(p.date),
+            value: p.price,
+          }));
+        known.set(id, item);
+        chart.createOverlay(config);
+      };
+      // Touch taps on an existing handle can be consumed by native selection.
+      // During placement only, resolve taps against the candle pane ourselves.
+      let touchDraft: Drawing | undefined;
+      const anchors: Drawing["points"] = [];
+      const previewGroup = "manual-preview";
+      let tap: Touch | undefined;
+      const start = (e: TouchEvent) => {
+        if (!touchDraft) return;
+        tap = e.touches.length === 1 ? e.touches[0] : undefined;
+        e.stopPropagation();
+        if (e.cancelable) e.preventDefault();
+      };
+      const end = (e: TouchEvent) => {
+        const item = touchDraft;
+        if (!item || !tap) return;
+        e.stopPropagation();
+        if (e.cancelable) e.preventDefault();
+        const t = e.changedTouches[0],
+          origin = tap;
+        tap = undefined;
+        if (!t || Math.hypot(t.clientX - origin.clientX, t.clientY - origin.clientY) > 14) return;
+        const rect = chart.getDom(CANDLE_PANE, "main")?.getBoundingClientRect();
+        if (
+          !rect ||
+          t.clientX < rect.left ||
+          t.clientX >= rect.right ||
+          t.clientY < rect.top ||
+          t.clientY >= rect.bottom
+        )
+          return;
+        const raw = chart.convertFromPixel(
+          [{ x: t.clientX - rect.left, y: t.clientY - rect.top }],
+          { paneId: CANDLE_PANE },
+        );
+        const point = Array.isArray(raw) ? raw[0] : raw;
+        const bars = chart.getDataList() as SapioBar[];
+        const bar = bars[point?.dataIndex ?? -1];
+        if (!bar || point.value == null) return;
+        anchors.push({ date: bar.date, price: point.value });
+        if (anchors.length === tools[item.tool][1]) {
+          if (validDrawing(item.tool, anchors, (d) => bars.findIndex((b) => b.date === d)))
+            model.complete(item.id, [...anchors], true);
+          else model.cancel("نقاط متمایز روی کندل‌ها انتخاب کنید.");
+        } else {
+          chart.createOverlay({
+            name: "sapioAnchor",
+            groupId: previewGroup,
+            paneId: CANDLE_PANE,
+            lock: true,
+            points: [{ timestamp: bar.timestamp, value: point.value }],
+          });
+          model.progress(item.id, anchors.length + 1);
+        }
+      };
+      if (touch) {
+        container.addEventListener("touchstart", start, { capture: true, passive: false });
+        container.addEventListener("touchend", end, { capture: true, passive: false });
+      }
+      const sync = () => {
+        if (!active) return;
+        const { items, hidden, draft, pending } = model.snapshot();
+        if (touch && draft !== touchDraft) {
+          chart.removeOverlay({ groupId: previewGroup });
+          anchors.length = 0;
+          tap = undefined;
+          touchDraft = draft;
+        }
+        const desired = hidden
+          ? []
+          : [...items, ...(pending ? [pending] : []), ...(!touch && draft ? [draft] : [])];
+        const ids = new Set(desired.map((d) => d.id));
+        for (const id of known.keys())
+          if (!ids.has(id)) {
+            known.delete(id);
+            chart.removeOverlay({ id });
+          }
+        for (const item of desired) {
+          const old = known.get(item.id);
+          if (!old) {
+            if (item.points.every((p) => byTimestamp.has(timestampOf(p.date))))
+              add(item, item === draft);
+          } else if (item !== draft) {
+            if (JSON.stringify(old.points) !== JSON.stringify(item.points)) {
+              chart.removeOverlay({ id: item.id });
+              add(item, false);
+            } else if (old !== item) {
+              chart.overrideOverlay({
+                id: item.id,
+                lock: item.locked || item === pending,
+                styles: {
+                  line: {
+                    color: item.color,
+                    size: item.width,
+                    style: item.dashed ? "dashed" : "solid",
+                  },
+                  text: { color: item.color },
+                },
+              });
+              known.set(item.id, item);
+            }
+          }
+        }
+      };
+      const unsubscribe = model.subscribe(() => queueMicrotask(sync));
+      redraw = sync;
+      if (source) model.observe(source.bars);
+      sync();
+      detach = () => {
+        if (!active) return;
+        active = false;
+        unsubscribe();
+        session = undefined;
+        redraw = undefined;
+        container.removeEventListener("touchstart", start, true);
+        container.removeEventListener("touchend", end, true);
+        chart.removeOverlay({ groupId: previewGroup });
+        chart.removeOverlay({ groupId });
+        known.clear();
+        if (model.snapshot().draft || model.snapshot().pending || model.snapshot().selected)
+          model.cancel();
+      };
+      return detach;
+    },
     load(next) {
       source = next;
       timeframe = next.timeframe;
@@ -492,6 +745,8 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             const bars = page.bars.map(toKLine);
             remember(bars);
             callback(bars, { forward: page.hasMore });
+            session?.observe(page.bars);
+            redraw?.();
           } catch {
             callback([], { forward: false });
           }
@@ -509,6 +764,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       const kline = toKLine(bar);
       byTimestamp.set(kline.timestamp, kline);
       pushBar?.(kline);
+      redraw?.();
     },
     setMarkers(livePrice, showLimits, layers) {
       markers = { livePrice, showLimits, getLayers: () => layers };
@@ -568,6 +824,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       chart.resize();
     },
     destroy() {
+      detach?.();
       dispose(container);
       applied.clear();
       source = null;

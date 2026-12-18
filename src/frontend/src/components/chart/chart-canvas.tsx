@@ -1,3 +1,5 @@
+import { DrawingSession, documentKey } from "@/lib/chart/drawings";
+import { DrawingTools } from "./drawing-tools";
 import type { StructureLayer } from "@/lib/chart/structure";
 import { useEffect, useRef, useState } from "react";
 import { createChartAdapter, type ActiveIndicator, type ChartAdapter } from "@/lib/chart/adapter";
@@ -5,6 +7,8 @@ import { readChartTheme, watchTheme } from "@/lib/chart/theme";
 import type { ChartBar, ChartBarsPage, ChartTimeframe } from "@/lib/chart/types";
 
 interface ChartCanvasProps {
+  drawingSessions: Map<string, DrawingSession>;
+  touch: boolean;
   page: ChartBarsPage;
   timeframe: ChartTimeframe;
   loadOlder: (before: string) => Promise<{ bars: ChartBar[]; hasMore: boolean }>;
@@ -21,6 +25,8 @@ interface ChartCanvasProps {
  * the indicators and today's refreshes, and follows the theme and the container's size.
  */
 export function ChartCanvas({
+  drawingSessions,
+  touch,
   page,
   timeframe,
   loadOlder,
@@ -31,6 +37,14 @@ export function ChartCanvas({
   layers,
   className,
 }: ChartCanvasProps) {
+  const key = documentKey(page);
+  const [binding, setBinding] = useState<{ key: string; model: DrawingSession }>();
+  useEffect(() => {
+    const model = drawingSessions.get(key) ?? new DrawingSession();
+    drawingSessions.set(key, model);
+    setBinding({ key, model });
+  }, [drawingSessions, key]);
+  const model = binding?.key === key ? binding.model : undefined;
   const container = useRef<HTMLDivElement>(null);
   const [adapter, setAdapter] = useState<ChartAdapter | null>(null);
   const [failed, setFailed] = useState(false);
@@ -77,6 +91,10 @@ export function ChartCanvas({
   }, [adapter, page, timeframe]);
 
   useEffect(() => {
+    if (adapter && model) return adapter.bindDrawings(model, touch);
+  }, [adapter, model, touch, page]);
+
+  useEffect(() => {
     adapter?.setIndicators(indicators);
   }, [adapter, indicators, page]);
 
@@ -89,8 +107,9 @@ export function ChartCanvas({
   }, [adapter, livePrice, showLimits, layers, page]);
 
   return (
-    <div className={className} dir="ltr">
-      <div ref={container} className="size-full" data-testid="sapio-chart" />
+    <div className={className + " flex min-h-0 " + (touch ? "flex-col-reverse" : "")} dir="ltr">
+      {adapter && model && <DrawingTools key={key} model={model} touch={touch} />}
+      <div ref={container} className="min-w-0 min-h-0 flex-1" data-testid="sapio-chart" />
       {failed && (
         <p dir="rtl" className="p-4 text-sm text-muted-foreground">
           نمودار بارگذاری نشد. صفحه را دوباره باز کنید.

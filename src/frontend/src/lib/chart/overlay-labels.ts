@@ -53,3 +53,19 @@ export function labelLayout(bounds: { width: number; height: number }, theme: Ch
     return { type: "text", attrs: { ...position, text, baseline: "top" as const }, styles };
   };
 }
+
+// The plot excludes the price axis. Reserve the upper left for the indicator legend.
+// If even the compact quote cannot fit, keep the guide and the header price.
+export function liveTag(
+  width: number,
+  y: number,
+  price: string,
+  measure: (text: string) => number,
+) {
+  const available = width - 6 - (y < 110 ? 172 : 0);
+  for (const text of [price + " آخرین", price]) {
+    const size = Math.ceil(measure(text)) + 10;
+    if (size <= available) return { text, left: width - size - 6, top: y < 23 ? y + 4 : y - 23 };
+  }
+  return null;
+}

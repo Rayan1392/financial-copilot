@@ -7,12 +7,14 @@ WORKDIR /src
 COPY src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj src/backend/FinancialCopilot.HedgeSolver/
 COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/FinancialCopilot.HedgeSolver.Contracts.csproj src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
-RUN dotnet restore src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj --runtime linux-x64
+# BUG-174: NuGet packages live in a BuildKit cache that survives builds, so a package is downloaded once per server
+# (restore and publish both mount it; publish runs --no-restore and reads the same folder).
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj --runtime linux-x64
 
 COPY src/backend/FinancialCopilot.HedgeSolver/ src/backend/FinancialCopilot.HedgeSolver/
 COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/ src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Domain/ src/backend/FinancialCopilot.Domain/
-RUN dotnet publish src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/backend/FinancialCopilot.HedgeSolver/FinancialCopilot.HedgeSolver.csproj \
     --configuration Release \
     --no-restore \
     --runtime linux-x64 \

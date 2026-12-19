@@ -84,11 +84,18 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
   population weights recorded privately.
 - [x] 4.4 Gold labeled by the agent from the question and earlier turns only (no model output); legacy routes mapped
   through the capability map. Labeling and legacy-class rules are in the private folder's README.
-- [~] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8). 2026-12-19: the owner
+- [x] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8). 2026-12-19: the owner
   corrected «… را تفسیر کن» (BUG-173, 20 labels); at the owner's request the agent reviewed the other 48 rows and found
   advice and forecast questions labeled unsupported although the catalog offers `advice.personal` (27 labels
-  relabeled). Open: the owner accepts the corrected sample, then the hashes freeze. Hashes are already in the
-  private manifest; any correction changes them.
+  relabeled). The owner accepted the corrected sample and froze the labels («Accept and freeze», 2026-12-19). Later
+  label changes (task 5.4) are logged in the private folder and change the gold hash. Frozen hashes (SHA-256):
+
+  | Set | Items | datasetHash | goldHash |
+  |---|---|---|---|
+  | dev | 142 | `670b0522abd46708af2713394af66af74dbf87e640c91555c2721139074f01c7` | `7323385171d5bbae164e25afcd0a762a5e52a18a9c138485166eef5e43595f8d` |
+  | holdout | 340 | `5af2078f65010349a8eb2c5e6ac2db8e667add6c8d006b2f58b0605bf2666efe` | `0e64f03bc1a0ab3c69e4f3131bed68140cde966b0f1f003aff0ab1816c4da4b1` |
+  | regression | 88 | `e027c4ca72291351dcdbb47088da31068848b7addba1f4f6aa7b64948b550cd5` | `d91ec9c35b80e1a0f0b9153d91e379b5a2863a6cf454a8638df08b3a09a4c222` |
+  | consistency | 50 × 3 | `c134810752e69a43548f7d387667cdbba08f5a26f112c7ca6450bc06057680a0` | `3c18bc8da258e26fb102e40dcee660196f724d9e956653378715c6c5fe6a0755` |
 - [x] 4.6 One request file per dataset (dev, holdout, regression, consistency 50 × 3), checked against the catalog
   and the request limits. Holdout at default prices may reach the $3 cost cap: raise `MaxCostUsdPerRun` for that run.
 

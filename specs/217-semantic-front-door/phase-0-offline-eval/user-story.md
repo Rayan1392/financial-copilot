@@ -210,8 +210,9 @@ None in phase 0. The owner starts each run with a prepared request.
 - [x] AC-6 Endpoint: 404 when off, 403 for non-admin, 409 while running, caps and cancel honoured, no question text
   in logs (tests).
 - [x] AC-7 Chat behaviour unchanged: no chat path references the reader (architecture test).
-- [ ] AC-8 Datasets collected, scrubbed, split and frozen in the private folder; owner checked 50 items before the
-  freeze (owner).
+- [x] AC-8 Datasets collected, scrubbed, split and frozen in the private folder; owner checked 50 items before the
+  freeze (owner). 2026-12-19: the owner corrected two rows, asked the agent to review the other 48 (a second pass by
+  the same labeler, not an independent check) and accepted the corrected sample; hashes in `tasks.md` 4.5.
 - [x] AC-10 Leakage (S1): the reader's input type has no gold, legacy-route or outcome field; a test with marker
   strings in gold and in the current turn's route proves none reaches the prompt.
 - [x] AC-11 Evidence (S2) and dependencies (S3): absent evidence, unknown/self/circular/unresolved references are

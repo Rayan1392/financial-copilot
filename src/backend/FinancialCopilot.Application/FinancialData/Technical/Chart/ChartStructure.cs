@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Engine;
+using FinancialCopilot.Domain.Financial.MarketPrices.Technical;
 using FinancialCopilot.Application.AI.Orchestration;
 using FinancialCopilot.Application.Authentication;
 using FinancialCopilot.Application.FinancialData.Technical.Backfill;
@@ -11,11 +13,11 @@ namespace FinancialCopilot.Application.FinancialData.Technical.Chart;
 
 public sealed record PatternResponse(string Status, string? Version = null, PatternScan? Data = null);
 public sealed record StructureAccess(ChartAudience Audience);
-public sealed record ChartStructureRequest(string Symbol, string Version);
+public sealed record ChartStructureRequest(string Symbol, string Version, string PriceSource = "Close");
 public sealed record ChartOverlay(Shape Geometry, bool? Resistance, double? DistancePercent,
     double? Strength, int? Rejections);
 public sealed record ChartStructureData(StructureRevision Revision, string Trend, IReadOnlyList<ChartOverlay> Layers);
-public enum StructureStatus { Ready, Unavailable, Processing, Stale, Empty }
+public enum StructureStatus { Ready, Unavailable, Processing, Stale, Empty, MissingLast }
 public sealed record StructureResponse(StructureStatus Status, ChartStructureData? Data = null);
 
 public interface IChartStructureReader
@@ -34,9 +36,12 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (instrument == null) return new("Unavailable");
         var input = await inputs.ReadAsync(instrument.InsCode, token);
         if (input == null || input.Bars.Count == 0) return new("Unavailable");
-        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted) != request.Version) return new("Stale");
-        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe);
+        var source = request.PriceSource == "Last" ? PriceBasis.Last : PriceBasis.Close;
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted, source) != request.Version) return new("Stale");
+        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe, source);
         if (series == null) return new("InsufficientHistory");
+        if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
+            return new("MissingLast");
         var result = DoublePatternEngine.Scan(series, tops, bottoms, $"{input.InsCode}-{request.Version}", token);
         if (result == null) return new("InsufficientHistory");
         await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
@@ -51,9 +56,12 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (instrument == null) return new("Unavailable");
         var input = await inputs.ReadAsync(instrument.InsCode, token);
         if (input == null || input.Bars.Count == 0) return new("Unavailable");
-        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted) != request.Version) return new("Stale");
-        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe);
+        var source = request.PriceSource == "Last" ? PriceBasis.Last : PriceBasis.Close;
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted, source) != request.Version) return new("Stale");
+        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe, source);
         if (series == null) return new("InsufficientHistory");
+        if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
+            return new("MissingLast");
         var result = DivergenceEngine.Scan(series, allowed, token);
         if (result == null) return new("InsufficientHistory");
         var reply = new DivergenceResponse(result.Events.Count == 0 ? "Empty" : "Ready", request.Version,
@@ -69,12 +77,29 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (instrument is null) return new(StructureStatus.Unavailable);
         var input = await inputs.ReadAsync(instrument.InsCode, token);
         if (input is null || input.Bars.Count == 0) return new(StructureStatus.Unavailable);
-        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted) != request.Version)
+        var source = request.PriceSource == "Last" ? PriceBasis.Last : PriceBasis.Close;
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted, source) != request.Version)
             return new(StructureStatus.Stale);
 
         var key = new StructureRevision(input.InsCode, input.Bars[^1].TradingDate, StructureEngine.Version,
             TechnicalSnapshotBuilder.DataVersion(input));
-        var result = await reader.ReadAsync(key, token);
+        ChartStructureData? result;
+        if (source == PriceBasis.Last)
+        {
+            // Stored revisions are published for official close only. Never reuse them for Last.
+            if (input.Bars.Any(b => b.Last is not > 0)) return new(StructureStatus.MissingLast);
+            token.ThrowIfCancellationRequested();
+            var daily = TechnicalSeries.Daily(input.Bars, source, !instrument.IsIndex);
+            var analysis = StructureEngine.EvaluateLastTrade(daily);
+            var zones = ZoneSummary.ActiveZones(analysis, daily).ToDictionary(x => x.Zone);
+            var layers = analysis.Shapes.Select(shape =>
+            {
+                zones.TryGetValue(shape, out var zone);
+                return new ChartOverlay(shape, zone?.Resistance, zone?.DistancePercent, zone?.Strength, zone?.Rejections);
+            }).ToArray();
+            result = new(key with { DataVersion = request.Version }, analysis.Trend.ToString(), layers);
+        }
+        else result = await reader.ReadAsync(key, token);
         if (result is null) return new(StructureStatus.Processing);
         // Bill only when the chart has at least one active, displayable layer.
         var active = result.Layers.Where(x => x.Geometry.Kind == ShapeKind.Zone

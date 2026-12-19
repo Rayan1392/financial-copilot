@@ -173,6 +173,25 @@ public sealed class ChartBars215Tests
     }
 
     [Fact]
+    public async Task Missing_last_is_explained_before_any_charge_and_wrong_basis_is_stale()
+    {
+        var bars = Days(new DateOnly(2026, 1, 1), 60);
+        bars[12] = bars[12] with { Last = null };
+        var input = Input(Share.InsCode, bars);
+        var version = ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted, PriceBasis.Last);
+        var ledger = new ChartLedger();
+        var actor = new CurrentActor(ActorType.User, Guid.NewGuid(), Guid.NewGuid(), AuthenticationMode.WebAppUser, Guid.NewGuid());
+        var query = new ChartStructureQuery(new Lookup(Share), Reader(new Store(bars)), new LayersReader(),
+            new ChartStructureBilling(ledger, TimeProvider.System));
+        var request = new DivergenceRequest(Share.Symbol, version, "Daily", "Adjusted", "Last");
+        Assert.Equal(StructureStatus.Stale, (await query.OpenAsync(new(Share.Symbol, version), actor, "test", default)).Status);
+        Assert.Equal(StructureStatus.MissingLast, (await query.OpenAsync(new(Share.Symbol, version, "Last"), actor, "test", default)).Status);
+        Assert.Equal("MissingLast", (await query.PatternsAsync(request, actor, true, true, "test", default)).Status);
+        Assert.Equal("MissingLast", (await query.ScanAsync(request, actor, new HashSet<string> { "RSI" }, "test", default)).Status);
+        Assert.Empty(ledger.Keys);
+    }
+
+    [Fact]
     public async Task Structure_only_charges_for_available_matching_layers()
     {
         var bars = Days(new DateOnly(2026, 1, 1), 50);
@@ -250,6 +269,48 @@ public sealed class ChartBars215Tests
             return Task.FromResult<UsageAccountingResult?>(null);
         }
         public Task ReleaseAsync(BillingReservationHandle handle, CancellationToken token) => Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData(TechnicalTimeframe.Daily)]
+    [InlineData(TechnicalTimeframe.Weekly)]
+    [InlineData(TechnicalTimeframe.Monthly)]
+    public void Price_source_is_independent_of_adjustment(TechnicalTimeframe tf)
+    {
+        var date = new DateOnly(2026, 4, 18);
+        var raw = new RawDailyBar(date, 200, 220, 190, 210, 212, 200, 1000);
+        var bar = new AdjustedDailyBar(raw, 0.5m, 100, 110, 95, 105, 106, 0.5m, 2000,
+            BarFactFlags.DerivedAdjustment, BarDefectFlags.None);
+        var input = Input(1, [bar]);
+        foreach (var basis in new[] { ChartPriceBasis.Raw, ChartPriceBasis.Adjusted })
+        {
+            var req = Request() with { Basis = basis, Timeframe = tf };
+            var close = ChartBarsQuery.Page(Share, input, req, 10);
+            var last = ChartBarsQuery.Page(Share, input, req with { PriceSource = PriceBasis.Last }, 10);
+            Assert.Equal(basis == ChartPriceBasis.Raw ? 210d : 105d, close.Bars.Single().Close);
+            Assert.Equal(basis == ChartPriceBasis.Raw ? 212d : 106d, last.Bars.Single().Close);
+            Assert.NotEqual(close.Version, last.Version);
+            Assert.False(last.Bars.Single().CloseFallback);
+        }
+    }
+
+    [Fact]
+    public void Missing_source_details_and_corrections_survive_grouping()
+    {
+        var bars = Days(new DateOnly(2026, 4, 18), 2);
+        var request = Request() with { Timeframe = TechnicalTimeframe.Weekly, PriceSource = PriceBasis.Last };
+        ChartBarsPage Page() => ChartBarsQuery.Page(Share, Input(1, bars), request, 10);
+        bars[0] = bars[0] with { Last = null };
+        var first = Page();
+        Assert.Single(first.Bars.Single().FallbackDates!);
+        Assert.False(first.Bars.Single().CloseFallback);
+        bars[1] = bars[1] with { Last = 0 };
+        var missing = Page();
+        Assert.True(missing.LastUnavailable);
+        Assert.True(missing.Bars.Single().CloseFallback);
+        Assert.Equal((double)bars[1].Close, missing.Bars.Single().Close);
+        bars[0] = bars[0] with { Last = 123 };
+        Assert.NotEqual(missing.Version, Page().Version);
     }
 
     private static ChartBarsRequest Request(DateOnly? before = null, int? limit = null) =>

@@ -29,6 +29,17 @@ function add(m: DrawingSession, touch = false) {
   return id;
 }
 describe("manual drawings", () => {
+  it("preserves drawings when only the price source changes", () => {
+    const m = new DrawingSession();
+    const bars = (close: number) =>
+      [a, b].map(({ date }) => ({ date, open: 90, high: 110, low: 80, close }) as ChartBar);
+    m.observe(bars(95));
+    add(m);
+    expect(m.observe(bars(100), "Last")).toBe(false);
+    expect(m.observe(bars(95), "Close")).toBe(false);
+    expect(m.snapshot().items).toHaveLength(1);
+    expect(m.observe(bars(102), "Last")).toBe(true);
+  });
   for (const tool of Object.keys(tools) as Tool[])
     it(tool + " requires valid anchors", () => {
       const points =

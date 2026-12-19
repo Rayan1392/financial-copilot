@@ -1,3 +1,4 @@
+import { fibLabel, labelLayout, labelStyle } from "./overlay-labels";
 import {
   advancedTools,
   isAdvanced,
@@ -69,6 +70,8 @@ interface SapioBar extends KLineData {
   date: string;
   shamsiDate: string;
   flags: string[];
+  fallbackDates?: string[] | null;
+  closeFallback?: boolean;
 }
 
 const timestampOf = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -84,6 +87,8 @@ function toKLine(bar: ChartBar): SapioBar {
     date: bar.date,
     shamsiDate: bar.shamsiDate,
     flags: bar.flags,
+    fallbackDates: bar.fallbackDates,
+    closeFallback: bar.closeFallback,
   };
 }
 
@@ -163,31 +168,27 @@ function registerOnce() {
         end = overlay.points[1]?.value;
       if (start == null || end == null) return [];
       const left = Math.max(0, Math.min(a.x, b.x));
-      return levels.flatMap((percent) => {
+      const label = labelLayout(bounding, current);
+      const lines: OverlayFigure[] = [],
+        captions: OverlayFigure[] = [];
+      for (const percent of levels) {
         const y = retracement(a.y, b.y, percent);
-        const price = retracement(start, end, percent);
-        return [
-          {
-            type: "line",
-            attrs: {
-              coordinates: [
-                { x: left, y },
-                { x: bounding.width, y },
-              ],
-            },
+        if (y < 0 || y > bounding.height) continue;
+        lines.push({
+          type: "line",
+          attrs: {
+            coordinates: [
+              { x: left, y },
+              { x: bounding.width, y },
+            ],
           },
-          {
-            type: "text",
-            ignoreEvent: true,
-            attrs: {
-              x: Math.max(3, Math.min(left + 5, bounding.width - 137)),
-              y: y - 2,
-              baseline: "bottom",
-              text: toPersianDigits(percent + "٪  ·  " + Math.round(price).toLocaleString("en-US")),
-            },
-          },
-        ];
-      });
+        });
+        captions.push({
+          ...label(left + 5, y, fibLabel(percent, retracement(start, end, percent))),
+          ignoreEvent: true,
+        });
+      }
+      return [...lines, ...captions];
     },
   });
   for (const tool of Object.keys(advancedTools) as (keyof typeof advancedTools)[]) {
@@ -203,17 +204,10 @@ function registerOnce() {
         const [e, s, t] = overlay.points.map((p) => p.value ?? NaN);
         const number = (n: number) => n.toLocaleString("fa-IR", { maximumFractionDigits: 2 });
         const signed = (n: number) => (n > 0 ? "+" : "") + number(n);
-        function label(x: number, y: number, text: string, color = item.color) {
-          out.push({
-            type: "text",
-            attrs: {
-              x: Math.max(1, Math.min(x, bounding.width - Array.from(text).length * 7)),
-              y,
-              text,
-              baseline: "bottom",
-            },
-            styles: { color, size: 13, weight: "bold" },
-          });
+        const caption = labelLayout(bounding, current);
+        const captions: OverlayFigure[] = [];
+        function label(x: number, y: number, text: string) {
+          captions.push(caption(x, y, text));
         }
         function line(x: number, y: number, end: number, last = y) {
           out.push({
@@ -254,8 +248,8 @@ function registerOnce() {
           const lines = (item.text || "یادداشت")
             .split("\n")
             .flatMap((row) => row.match(/.{1,28}/gu) ?? [""]);
-          lines.forEach((v, i) => label(a.x, a.y + i * 18, v));
-          return out;
+          lines.forEach((v, i) => label(a.x, a.y + i * 22, v));
+          return captions;
         }
         const left = Math.min(a.x, b.x),
           right = Math.max(a.x, b.x);
@@ -305,7 +299,7 @@ function registerOnce() {
               if (value <= 0 || !yAxis) continue;
               const y = yAxis.convertToPixel(value);
               line(left, y, bounding.width);
-              label(left, y, number(100 * r) + "٪ · " + number(value));
+              if (y >= 0 && y <= bounding.height) label(left, y, fibLabel(100 * r, value));
             }
             break;
           default: {
@@ -329,17 +323,15 @@ function registerOnce() {
               a.x,
               b.y,
               "حد ضرر " + number(s) + " · " + number(m.risk) + " (" + number(m.riskPercent) + "٪)",
-              "#dc2626",
             );
             label(
               a.x,
               c.y,
               "هدف " + number(t) + " · " + number(m.reward) + " (" + number(m.rewardPercent) + "٪)",
-              "#059669",
             );
           }
         }
-        return out;
+        return [...out, ...captions];
       },
     });
   }
@@ -376,42 +368,33 @@ function registerOnce() {
           styles: { color: ink, size: 2, style: dash ? "dashed" : "solid" },
         });
       }
-      function label(x: number, y: number, text: string, ink: string) {
-        figures.push({
-          type: "text",
-          attrs: {
-            x: Math.min(Math.max(2, x), bounding.width - 98),
-            y: Math.min(bounding.height - 3, Math.max(14, y)),
-            text,
-            baseline: "bottom",
-          },
-          styles: { color: ink, size: 12, weight: "bold" },
-        });
+      const caption = labelLayout(bounding, current);
+      function label(x: number, y: number, text: string) {
+        figures.push(caption(x, y, text));
       }
       segment(a, n, color);
       segment(n, b, color);
       segment({ x: a.x, y: n.y }, { x: end.x, y: n.y }, "#548bea", true);
       const sy = Math.min(bounding.height - 2, Math.max(2, stop.y));
       if (stop.y === sy) segment({ x: a.x, y: sy }, { x: end.x, y: sy }, "#e18a21", true);
-      label(a.x, n.y - 3, "گردن " + pattern.neck.price.toLocaleString("fa-IR"), "#548bea");
+      label(a.x, n.y - 3, "گردن " + pattern.neck.price.toLocaleString("fa-IR"));
       label(
         a.x,
         sy - 3,
         (sy === stop.y ? "" : stop.y < 0 ? "↑ " : "↓ ") +
           "ابطال " +
           pattern.invalidation.toLocaleString("fa-IR"),
-        "#e18a21",
       );
       for (const p of [a, n, b])
         figures.push({ type: "circle", attrs: { ...p, r: 4 }, styles: { style: "fill", color } });
       if (pattern.breakout) {
         figures.push({ type: "circle", attrs: { ...end, r: 6 }, styles: { style: "fill", color } });
-        label(end.x + 6, end.y + (pattern.kind === "Top" ? 19 : -6), "تأیید", color);
+        label(end.x + 6, end.y + (pattern.kind === "Top" ? 19 : -6), "تأیید");
       }
       return figures;
     },
   });
-  registerLocale("fa", {
+  const locale = {
     time: "زمان: ",
     open: "باز: ",
     high: "بیشینه: ",
@@ -427,7 +410,9 @@ function registerOnce() {
     week: "هفته",
     month: "ماه",
     year: "سال",
-  });
+  };
+  registerLocale("fa", locale);
+  registerLocale("fa-last", { ...locale, close: "آخرین معامله: " });
 
   for (const spec of INDICATORS) {
     registerIndicator<Record<string, number | boolean | undefined>, number, Extend>({
@@ -532,7 +517,21 @@ function registerOnce() {
         (price) => yAxis.convertToPixel(price),
         theme,
       );
-      ctx.font = `11px ${theme.fontFamily}`;
+      const badge = labelStyle(theme);
+      ctx.font = "600 13px " + badge.family;
+      const paint = (text: string, left: number, top: number) => {
+        const width = ctx.measureText(text).width + 10;
+        const x = Math.max(0, Math.min(left, bounding.width - width));
+        const y = Math.max(0, Math.min(top, bounding.height - 19));
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.textAlign = "left";
+        ctx.fillStyle = badge.backgroundColor;
+        ctx.fillRect(x, y, width, 19);
+        ctx.fillStyle = badge.color;
+        ctx.fillText(text, x + 5, y + 9.5);
+        ctx.restore();
+      };
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.direction = "rtl";
@@ -551,7 +550,7 @@ function registerOnce() {
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = theme.muted;
-          ctx.fillText("توقف", gx, 14);
+          paint("توقف", gx - 19, 4);
           ctx.globalAlpha = 1;
         }
         if (indicator.extendData?.showLimits !== false && bar.flags.includes("LimitClose")) {
@@ -580,11 +579,7 @@ function registerOnce() {
           ctx.textAlign = "left";
           ctx.direction = "ltr";
           const label = `${formatNumber(live)} آخرین`;
-          const width = ctx.measureText(label).width + 8;
-          ctx.fillStyle = theme.accent;
-          ctx.fillRect(4, y - 9, width, 18);
-          ctx.fillStyle = theme.background;
-          ctx.fillText(label, 8, y);
+          paint(label, 4, y < 23 ? y + 4 : y - 23);
         }
       }
       ctx.restore();
@@ -632,6 +627,7 @@ function styles(theme: ChartTheme): DeepPartial<Styles> {
   const text = { color: theme.muted, family: theme.fontFamily, size: 11 };
   const tooltipText = { color: theme.text, family: theme.fontFamily, size: 11 };
   return {
+    overlay: { text: labelStyle(theme) },
     grid: { horizontal: { color: theme.grid }, vertical: { color: theme.grid } },
     candle: {
       type: "candle_solid",
@@ -693,7 +689,13 @@ function dateLabel(bar: SapioBar | undefined, timeframe: ChartTimeframe, type: s
   if (!bar) return "";
   const [year, month, day] = bar.shamsiDate.split("/");
   if (type !== "xAxis")
-    return toPersianDigits(timeframe === "M" ? `${year}/${month}` : bar.shamsiDate);
+    return toPersianDigits(
+      (timeframe === "M" ? year + "/" + month : bar.shamsiDate) +
+        (bar.fallbackDates?.length
+          ? (bar.closeFallback ? " · پایانی جایگزین شد " : " · روزهای فاقد آخرین معامله ") +
+            bar.fallbackDates.join("، ")
+          : ""),
+    );
   return toPersianDigits(
     timeframe === "M" ? `${year}/${month}` : `${year.slice(2)}/${month}/${day}`,
   );
@@ -837,7 +839,6 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             model.snapshot().pending?.id === id,
           styles: {
             line: { color: item.color, size: item.width, style: item.dashed ? "dashed" : "solid" },
-            text: { color: item.color },
           },
           onRightClick: (e) => e.preventDefault?.(),
           onSelected: () => {
@@ -974,7 +975,6 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
                     size: item.width,
                     style: item.dashed ? "dashed" : "solid",
                   },
-                  text: { color: item.color },
                 },
               });
               known.set(item.id, item);
@@ -984,7 +984,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       };
       const unsubscribe = model.subscribe(() => queueMicrotask(sync));
       redraw = sync;
-      if (source) model.observe(source.bars);
+      if (source) model.observe(source.bars, source.priceSource);
       sync();
       detach = () => {
         if (!active) return;
@@ -1003,6 +1003,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       return detach;
     },
     load(next) {
+      chart.setLocale(next.priceSource === "Last" ? "fa-last" : "fa");
       more = next.hasMore;
       loading = false;
       source = next;
@@ -1024,6 +1025,18 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             const bars = active.bars.map(toKLine);
             remember(bars);
             callback(bars, { forward: active.hasMore, backward: false });
+            const view = active.session?.viewport;
+            if (view) {
+              requestAnimationFrame(() => {
+                if (source !== active) return;
+                chart.setBarSpace(view.space);
+                const index = chart.getDataList().findIndex((b) => b.timestamp === view.timestamp);
+                if (index >= 0)
+                  chart.scrollByDistance(
+                    (chart.getVisibleRange().realTo - index - view.offset) * view.space,
+                  );
+              });
+            }
             return;
           }
           if (type !== "forward") return callback([], false);
@@ -1039,7 +1052,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             more = page.hasMore && bars.length > 0 && bars[0].timestamp < oldest.timestamp;
             callback(bars, { forward: more });
             refocus?.();
-            session?.observe(page.bars);
+            session?.observe(page.bars, active.priceSource);
             redraw?.();
           } catch {
             if (source !== active) return;
@@ -1261,6 +1274,17 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       chart.resize();
     },
     destroy() {
+      if (source?.session) {
+        const { realTo } = chart.getVisibleRange();
+        const data = chart.getDataList();
+        const index = Math.min(data.length - 1, Math.max(0, Math.ceil(realTo) - 1));
+        if (data[index])
+          source.session.viewport = {
+            timestamp: data[index].timestamp,
+            offset: realTo - index,
+            space: chart.getBarSpace().bar,
+          };
+      }
       refocus = undefined;
       detach?.();
       dispose(container);

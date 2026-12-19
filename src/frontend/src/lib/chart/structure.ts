@@ -19,7 +19,7 @@ export interface StructureLayer {
 }
 
 export interface StructureResult {
-  status: "Ready" | "Processing" | "Empty" | "Unavailable" | "Stale";
+  status: "MissingLast" | "Ready" | "Processing" | "Empty" | "Unavailable" | "Stale";
   data: { revision: { tradingDate: string }; trend: string; layers: StructureLayer[] } | null;
 }
 

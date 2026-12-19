@@ -26,6 +26,7 @@ export const getChartStatus = createServerFn({ method: "GET" })
   });
 
 const barsInput = z.object({
+  priceSource: z.enum(["Close", "Last"]).default("Close"),
   symbol: z.string().trim().min(1).max(40).optional(),
   insCode: z
     .union([z.number().int().positive(), z.string().regex(/^[1-9][0-9]{0,18}$/)])
@@ -45,7 +46,11 @@ export const getChartBars = createServerFn({ method: "GET" })
   .middleware([requireFinancialCopilotAuth])
   .inputValidator((data: ChartBarsInput) => barsInput.parse(data))
   .handler(async ({ context, data }): Promise<ChartBarsOutcome> => {
-    const params = new URLSearchParams({ tf: data.tf, basis: data.basis });
+    const params = new URLSearchParams({
+      tf: data.tf,
+      basis: data.basis,
+      priceSource: data.priceSource,
+    });
     if (data.insCode) params.set("insCode", String(data.insCode));
     else if (data.symbol) params.set("symbol", data.symbol);
     if (data.before) params.set("before", data.before);
@@ -55,6 +60,8 @@ export const getChartBars = createServerFn({ method: "GET" })
         context,
         `/api/v1/charts/bars?${params}`,
       );
+      if ((page.priceSource ?? "Close") !== data.priceSource)
+        throw new Error("Chart source mismatch");
       return { kind: "ok", page };
     } catch (error) {
       if (error instanceof FinancialCopilotApiError && error.status === 404)
@@ -81,6 +88,7 @@ export const getStructureStatus = createServerFn({ method: "GET" })
   );
 
 const structureInput = z.object({
+  priceSource: z.enum(["Close", "Last"]).default("Close"),
   symbol: z.string().trim().min(1).max(40),
   version: z.string().length(16),
 });
@@ -112,6 +120,7 @@ export const getDivergenceStatus = createServerFn({ method: "GET" })
   );
 
 const divergenceInput = z.object({
+  priceSource: z.enum(["Close", "Last"]).default("Close"),
   symbol: z.string().trim().min(1).max(40),
   version: z.string().length(16),
   timeframe: z.enum(["Daily", "Weekly", "Monthly"]),

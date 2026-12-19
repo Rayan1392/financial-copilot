@@ -42,12 +42,17 @@ export function useDivergenceFocus(
     page: ChartBarsPage;
     data: import("@/lib/chart/triangles").TriangleData;
   }>();
+  const [wedges, setWedges] = useState<{
+    page: ChartBarsPage;
+    data: import("@/lib/chart/triangles").TriangleData;
+  }>();
   const current = state?.page === page ? state : undefined;
   useEffect(() => {
     setTriangles((x) => (x?.page === page ? x : undefined));
     setFlags((x) => (x?.page === page ? x : undefined));
     setRectangles((x) => (x?.page === page ? x : undefined));
     setShoulders((x) => (x?.page === page ? x : undefined));
+    setWedges((x) => (x?.page === page ? x : undefined));
     setPattern((x) => (x?.page === page ? x : undefined));
     cache((x) => (x?.page === page ? x : undefined));
     setState((s) => (s?.page === page ? s : undefined));
@@ -73,6 +78,10 @@ export function useDivergenceFocus(
     shoulders: shoulders?.page === page ? shoulders?.data : undefined,
     storeShoulders: (data: import("@/lib/chart/triangles").TriangleData) => {
       if (page) setShoulders({ page, data });
+    },
+    wedges: wedges?.page === page ? wedges?.data : undefined,
+    storeWedges: (data: import("@/lib/chart/triangles").TriangleData) => {
+      if (page) setWedges({ page, data });
     },
     patterns: snapshot?.page === page ? snapshot?.data : undefined,
     storePatterns: (data: import("@/lib/chart/patterns").PatternData) => {

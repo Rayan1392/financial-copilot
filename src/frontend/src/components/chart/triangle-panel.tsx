@@ -6,11 +6,14 @@ import {
   scanFlags,
   getRectangleStatus,
   getShoulderStatus,
+  getWedgeStatus,
+  scanWedges,
   scanShoulders,
   scanRectangles,
 } from "@/lib/chart/chart.functions";
 import {
   triangleNames,
+  wedgeLevels,
   shoulderLabels,
   rangeHistory,
   rangeMetrics,
@@ -39,33 +42,55 @@ type PanelProps = {
   onShow?: () => void;
 };
 
+const families = {
+  triangles: {
+    title: "الگوهای مثلث",
+    status: getTriangleStatus,
+    scan: scanTriangles,
+    store: "storeTriangles",
+  },
+  flags: {
+    title: "پرچم و پرچم سه‌گوش",
+    status: getFlagStatus,
+    scan: scanFlags,
+    store: "storeFlags",
+  },
+  rectangles: {
+    title: "مستطیل و محدودهٔ رِنج",
+    status: getRectangleStatus,
+    scan: scanRectangles,
+    store: "storeRectangles",
+  },
+  shoulders: {
+    title: "سر و شانه",
+    status: getShoulderStatus,
+    scan: scanShoulders,
+    store: "storeShoulders",
+  },
+  wedges: {
+    title: "کنج صعودی و نزولی",
+    status: getWedgeStatus,
+    scan: scanWedges,
+    store: "storeWedges",
+  },
+} as const;
+type Family = keyof typeof families;
 export function TrianglePanel(props: PanelProps) {
   return (
     <>
-      <StructureList {...props} flags={false} />
-      <StructureList {...props} flags />
-      <StructureList {...props} flags={false} rectangle />
-      <StructureList {...props} flags={false} shoulders />
+      {(Object.keys(families) as Family[]).map((family) => (
+        <StructureList key={family} {...props} family={family} />
+      ))}
     </>
   );
 }
 
-function StructureList({
-  rectangle = false,
-  shoulders = false,
-  flags,
-  page,
-  viewer,
-  onShow,
-}: PanelProps & { flags: boolean; rectangle?: boolean; shoulders?: boolean }) {
+function StructureList({ family, page, viewer, onShow }: PanelProps & { family: Family }) {
+  const flags = family === "flags",
+    rectangle = family === "rectangles",
+    wedges = family === "wedges";
+  const { title, status, scan, store } = families[family];
   const [midpoint, setMidpoint] = useState(true);
-  const title = shoulders
-    ? "سر و شانه"
-    : rectangle
-      ? "مستطیل و محدودهٔ رِنج"
-      : flags
-        ? "پرچم و پرچم سه‌گوش"
-        : "الگوهای مثلث";
   const [direction, setDirection] = useState("");
   const [access, setAccess] = useState<{ credits: number; kinds: TriangleKind[] }>();
   const [tab, setTab] = useState<keyof typeof tabs>("active");
@@ -75,14 +100,7 @@ function StructureList({
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
-    (shoulders
-      ? getShoulderStatus()
-      : rectangle
-        ? getRectangleStatus()
-        : flags
-          ? getFlagStatus()
-          : getTriangleStatus()
-    )
+    status()
       .then((x) => {
         if (active.current && x.enabled) setAccess(x);
       })
@@ -90,15 +108,14 @@ function StructureList({
     return () => {
       active.current = false;
     };
-  }, [flags, rectangle, shoulders]);
+  }, [status]);
   if (!access) return null;
   if (page.basis !== "Adjusted")
     return <p className="p-2 text-xs">بررسی {title} به نمودار تعدیل‌شده نیاز دارد.</p>;
-  const data = shoulders
-    ? viewer.shoulders
-    : rectangle
-      ? viewer.rectangles
-      : visibleStructures(flags, viewer.triangles, viewer.flags);
+  const data =
+    family === "triangles" || flags
+      ? visibleStructures(flags, viewer.triangles, viewer.flags)
+      : viewer[family];
   const category = (t: Triangle) =>
     t.range && rangeStates.some((state) => state === t.state) ? "active" : triangleTab(t.state);
   const matches = (t: Triangle) =>
@@ -111,9 +128,7 @@ function StructureList({
     setBusy(true);
     setError("");
     try {
-      const result = await (
-        shoulders ? scanShoulders : rectangle ? scanRectangles : flags ? scanFlags : scanTriangles
-      )({
+      const result = await scan({
         data: {
           symbol: page.instrument.symbol,
           version: page.version,
@@ -129,13 +144,7 @@ function StructureList({
         result.timeframe === page.timeframe &&
         result.priceSource === (page.priceSource ?? "Close")
       )
-        (shoulders
-          ? viewer.storeShoulders
-          : rectangle
-            ? viewer.storeRectangles
-            : flags
-              ? viewer.storeFlags
-              : viewer.storeTriangles)(result.data);
+        viewer[store](result.data);
       else setError(messages[result.status] ?? "بررسی الگوها در دسترس نیست.");
     } catch {
       if (active.current) setError("دریافت الگوها ناموفق بود.");
@@ -164,40 +173,42 @@ function StructureList({
         </>
       ) : (
         <>
-          {(flags || rectangle) && (
+          {(flags || rectangle || wedges) && (
             <>
               <p className="my-2">
                 {page.instrument.symbol} ·{" "}
                 {{ Daily: "روزانه", Weekly: "هفتگی", Monthly: "ماهانه" }[page.timeframe]} ·{" "}
                 {page.priceSource === "Last" ? "آخرین معامله" : "پایانی"}
               </p>
-              <select
-                aria-label={rectangle ? "وضعیت محدوده" : "جهت میله"}
-                className="w-full rounded-md border bg-background p-2"
-                value={direction}
-                onChange={(e) => setDirection(e.target.value)}
-              >
-                <option value="">{rectangle ? "همهٔ وضعیت‌ها" : "هر دو جهت"}</option>
-                {rectangle &&
-                  tab === "active" &&
-                  rangeStates.map((state) => (
-                    <option key={state} value={state}>
-                      {phaseNames[state]}
-                    </option>
-                  ))}
-                {rectangle &&
-                  tab === "history" &&
-                  (["Target", "Invalidated", "Expired", "Interrupted"] as const).map((k) => (
-                    <option key={k} value={k}>
-                      {phaseNames[k]}
-                    </option>
-                  ))}
-                <option value="Up">{rectangle ? "شکست صعودی" : "صعودی"}</option>
-                <option value="Down">{rectangle ? "شکست نزولی" : "نزولی"}</option>
-              </select>
+              {(!wedges || tab !== "pending") && (
+                <select
+                  aria-label={wedges ? "جهت شکست" : rectangle ? "وضعیت محدوده" : "جهت میله"}
+                  className="w-full rounded-md border bg-background p-2"
+                  value={direction}
+                  onChange={(e) => setDirection(e.target.value)}
+                >
+                  <option value="">{rectangle ? "همهٔ وضعیت‌ها" : "هر دو جهت"}</option>
+                  {rectangle &&
+                    tab === "active" &&
+                    rangeStates.map((state) => (
+                      <option key={state} value={state}>
+                        {phaseNames[state]}
+                      </option>
+                    ))}
+                  {rectangle &&
+                    tab === "history" &&
+                    (["Target", "Invalidated", "Expired", "Interrupted"] as const).map((k) => (
+                      <option key={k} value={k}>
+                        {phaseNames[k]}
+                      </option>
+                    ))}
+                  <option value="Up">{rectangle || wedges ? "شکست صعودی" : "صعودی"}</option>
+                  <option value="Down">{rectangle || wedges ? "شکست نزولی" : "نزولی"}</option>
+                </select>
+              )}
             </>
           )}
-          {!shoulders &&
+          {family === "triangles" &&
             !rectangle &&
             !flags &&
             viewer.triangles &&
@@ -238,7 +249,7 @@ function StructureList({
                   aria-pressed={tab === k}
                   onClick={() => {
                     setTab(k);
-                    if (rectangle) setDirection("");
+                    if (rectangle || wedges) setDirection("");
                   }}
                   className="min-h-9 rounded-md border px-2 aria-pressed:bg-primary/10 aria-pressed:text-primary"
                 >
@@ -277,6 +288,7 @@ function StructureList({
                 <div className="mt-1 text-muted-foreground">
                   {date(t.breakout?.date ?? t.available)} ·{" "}
                   {num(t.contacts.length + (t.range?.laterTouches.length ?? 0))} برخورد{" "}
+                  {t.wedge && <p>فشردگی تا آخرین برخورد {num(t.wedge.contraction * 100)}٪</p>}
                   {t.range && (
                     <p>
                       کف {num(t.lower.start)} · سقف {num(t.upper.start)} · موقعیت{" "}
@@ -296,6 +308,7 @@ function StructureList({
 
 export function TriangleDetails({ item: t, close }: { item: Triangle; close: () => void }) {
   const metrics = rangeMetrics(t);
+  const levels = wedgeLevels(t);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -374,6 +387,20 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
             </p>
           ))}
         </details>
+      )}
+      {t.wedge && levels && (
+        <>
+          <p>فشردگی تا آخرین برخورد {num(t.wedge.contraction * 100)}٪</p>
+          <p>
+            {t.breakout ? "در زمان شکست" : "آخرین مرزهای معتبر"} · سقف {num(levels.upper)} · کف{" "}
+            {num(levels.lower)}
+          </p>
+          {levels.above != null && levels.below != null && (
+            <p>
+              تأیید با بسته‌شدن بالاتر از {num(levels.above)} یا پایین‌تر از {num(levels.below)}
+            </p>
+          )}
+        </>
       )}
       {t.shoulders && (
         <>

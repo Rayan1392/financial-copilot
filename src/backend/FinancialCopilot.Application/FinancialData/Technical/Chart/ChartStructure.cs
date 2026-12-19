@@ -43,7 +43,9 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (series == null) return new("InsufficientHistory");
         if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
             return new("MissingLast");
-        var result = enabled.Contains("HeadShoulders") || enabled.Contains("InverseHeadShoulders")
+        var result = enabled.Contains(WedgeEngine.Rising) || enabled.Contains(WedgeEngine.Falling)
+            ? WedgeEngine.Scan(series, enabled, token)
+            : enabled.Contains("HeadShoulders") || enabled.Contains("InverseHeadShoulders")
             ? ShoulderEngine.Scan(series, enabled, token)
             : enabled.Contains("Rectangle") ? RectangleEngine.Scan(series, token)
             : flags ? FlagEngine.Scan(series, enabled, token) : TriangleEngine.Scan(series, enabled, token);

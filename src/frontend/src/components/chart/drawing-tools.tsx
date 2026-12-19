@@ -69,8 +69,9 @@ const icons = {
   parallelStraightLine: Equal,
   fibonacciLine: ChartNoAxesGantt,
 };
-const button =
-  "grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-30 aria-pressed:bg-primary/10 aria-pressed:text-primary";
+const buttonStyle =
+  "grid shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-30 aria-pressed:bg-primary/10 aria-pressed:text-primary";
+const button = buttonStyle + " size-10";
 const colors = ["#2785e8", "#0d9488", "#ef4444", "#d97706", "#9333ea"];
 export function DrawingTools({ model, touch }: { model: DrawingSession; touch: boolean }) {
   const { items, selected, draft, hidden, notice, pending, step } = useSyncExternalStore(
@@ -119,11 +120,14 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [model]);
+  const toolButton = touch
+    ? buttonStyle + " min-h-11 min-w-0 w-full content-center gap-1 px-1 py-1"
+    : button;
   const bar = (
     <>
       <button
         type="button"
-        className={button}
+        className={toolButton}
         title="نشانگر"
         aria-label="نشانگر"
         aria-pressed={!draft && !pending}
@@ -140,7 +144,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
           aria-label="آهنربا"
           title="آهنربا"
           aria-pressed={model.magnet}
-          className={button}
+          className={toolButton}
           onClick={() => model.toggleMagnet()}
         >
           <Magnet size={18} />
@@ -154,7 +158,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
           return (
             <button
               type="button"
-              className={button}
+              className={toolButton}
               key={tool}
               title={label}
               aria-label={label}
@@ -167,7 +171,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
             >
               <Icon size={20} />
               {touch && (
-                <span className="text-[10px] whitespace-nowrap">
+                <span className="text-xs leading-4 whitespace-normal text-center">
                   {
                     {
                       rectangle: "مستطیل",
@@ -193,7 +197,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
       <span className="shrink-0 border-b border-hairline" />
       <button
         type="button"
-        className={button}
+        className={toolButton}
         title="واگرد"
         aria-label="واگرد"
         disabled={!model.canUndo}
@@ -203,7 +207,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
       </button>
       <button
         type="button"
-        className={button}
+        className={toolButton}
         title="بازانجام"
         aria-label="بازانجام"
         disabled={!model.canRedo}
@@ -213,7 +217,7 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
       </button>
       <button
         type="button"
-        className={button}
+        className={toolButton}
         title="نمایش ترسیم‌ها"
         aria-label="نمایش ترسیم‌ها"
         aria-pressed={!hidden}
@@ -246,7 +250,9 @@ export function DrawingTools({ model, touch }: { model: DrawingSession; touch: b
             <PencilRuler size={19} />
           </button>
           {open ? (
-            <div className="flex overflow-x-auto">{bar}</div>
+            <div className="absolute inset-x-1 bottom-12 z-30 grid max-h-[60%] grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2 overflow-y-auto rounded-xl border border-hairline bg-background p-2 shadow-md">
+              {bar}
+            </div>
           ) : (
             <span className="text-xs text-muted-foreground">
               {draft ? tools[draft.tool][0] : "ترسیم"} · {toPersianDigits(String(items.length))}

@@ -172,3 +172,9 @@ which retain revision metadata for retry safety. Never log document contents.
 ## Advanced chart drawings (215 C2.3)
 
 Deploy the API and web reader with TECHNICAL_CHART_ADVANCED_DRAWINGS_ENABLED=false first. Confirm chart status advertises advancedDrawings and v1 layouts reopen. Enable separately from cloud layouts after device verification. New clients declare clientVersion 2. Advanced items require document v2. A 426 response stops saving and calls for a compatible client. To roll back, disable creation and keep the version-aware API and reader running. Do not downgrade to a writer that ignores document versions. Notes are private plain text inside chart documents. Magnet is local to the device and defaults off. No billing or plan changes.
+
+## Divergences (215 C4.1)
+
+Leave TECHNICAL_CHART_DIVERGENCES_ENABLED and the RSI, MACD, HISTOGRAM and MFI suffixes under TECHNICAL_CHART_DIVERGENCES_ false until independent precision review. The feature also requires chart and structure access. Perform validation offline or in a restricted environment. Before any release check the effective audience. Enabling one family enables its regular and hidden directions for all supported timeframes, so approve every included class first. Disable the family or global switch to roll back and reload open pages.
+
+POST /api/v1/charts/divergences is an explicit paid action. Reuse C3's daily identity even on successful empty scans. Never call it on load or use it for monitoring. GET /api/v1/charts/divergences/status is passive. Daily history excludes live quotes. Weekly and monthly data end before the newest observed group. The focus view uses the returned evidence snapshot instead of modifying user panes. Revision changes require an explicit new scan. See tests/ChartStructureValidation/README.md for holdout scoring.

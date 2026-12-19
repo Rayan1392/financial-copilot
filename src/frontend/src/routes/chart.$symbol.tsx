@@ -1,3 +1,4 @@
+import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
 import { documentKey } from "@/lib/chart/drawings";
 import { StructurePanel, useStructure } from "@/components/chart/structure-panel";
@@ -179,6 +180,17 @@ function ChartPage() {
               اندیکاتورها
             </h2>
             <StructurePanel model={structure} />
+            {page && (
+              <DivergencePanel
+                key={[
+                  page.instrument.insCodeKey ?? page.instrument.symbol,
+                  page.version,
+                  page.timeframe,
+                  page.basis,
+                ].join("/")}
+                page={page}
+              />
+            )}
             <IndicatorPanel
               showLimits={showLimits}
               setShowLimits={setShowLimits}

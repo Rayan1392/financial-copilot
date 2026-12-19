@@ -87,6 +87,36 @@ public sealed class ChartsController(
         return new JsonResult(page, ResponseJson);
     }
 
+    private HashSet<string> Detectors() =>
+        configuration?.GetValue<bool>("TechnicalChart:Divergences:Enabled") == true
+            ? FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure.DivergenceEngine.Names
+                .Where(n => configuration.GetValue<bool>($"TechnicalChart:Divergences:{n}")).ToHashSet()
+            : [];
+
+    [HttpGet("divergences/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> DivergenceStatus([FromServices] StructureAccess access)
+    {
+        var detectors = Detectors();
+        return Ok(new { enabled = detectors.Count > 0 && await CanReadStructureAsync(access),
+            credits = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("divergences")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Divergences([FromBody] DivergenceRequest request,
+        [FromServices] StructureAccess access, [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query, CancellationToken ct)
+    {
+        var detectors = Detectors();
+        if (detectors.Count == 0 || !await CanReadStructureAsync(access)) return NotFound();
+        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+            request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
+            request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
+            return BadRequest();
+        return new JsonResult(await query.ScanAsync(request, actor.Actor, detectors, HttpContext.TraceIdentifier, ct), ResponseJson);
+    }
+
     [HttpGet("structure/status")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> StructureStatus([FromServices] StructureAccess access)

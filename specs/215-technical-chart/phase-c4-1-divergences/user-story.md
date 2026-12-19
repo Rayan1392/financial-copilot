@@ -65,4 +65,4 @@ Deterministic prefix replay. Bound work to supported history, honor cancellation
 - AC11 Each public detector requires chronological evaluation and Kamran’s precision review on an independent labelled sample. Disable individually and globally.
 
 ## Assumptions
-Gate A approved 2026-12-18. Gate B pending. Analyst-labelled data availability is unverified.
+Gate A approved 2026-12-18. Gate B approved 2026-12-18. Analyst-labelled data availability is unverified.

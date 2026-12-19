@@ -343,6 +343,17 @@ function registerOnce() {
       },
     });
   }
+  registerIndicator<{ value?: number }, number, Record<number, number>>({
+    name: "sapioEvidence",
+    shortName: "واگرایی",
+    series: "normal",
+    precision: 4,
+    figures: [
+      { key: "value", title: "", type: "line", styles: () => ({ color: "#548bea", size: 2 }) },
+    ],
+    calc: (bars, indicator) =>
+      bars.map((bar) => ({ value: indicator.extendData?.[bar.timestamp] })),
+  });
   registerLocale("fa", {
     time: "زمان: ",
     open: "باز: ",
@@ -652,6 +663,9 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
 
   let byTimestamp = new Map<number, SapioBar>();
   let timeframe: ChartTimeframe = "D";
+  let refocus: (() => void) | undefined;
+  let more = false;
+  let loading = false;
   let source: ChartSeriesSource | null = null;
   let redraw: (() => void) | undefined;
   let detach: (() => void) | undefined;
@@ -932,6 +946,8 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       return detach;
     },
     load(next) {
+      more = next.hasMore;
+      loading = false;
       source = next;
       timeframe = next.timeframe;
       byTimestamp = new Map();
@@ -957,15 +973,23 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
           const oldest = chart.getDataList()[0] as SapioBar | undefined;
           if (!oldest) return callback([], { forward: false });
           try {
+            loading = true;
             const page = await active.loadOlder(oldest.date);
             if (source !== active) return;
             const bars = page.bars.map(toKLine);
             remember(bars);
-            callback(bars, { forward: page.hasMore });
+            loading = false;
+            more = page.hasMore && bars.length > 0 && bars[0].timestamp < oldest.timestamp;
+            callback(bars, { forward: more });
+            refocus?.();
             session?.observe(page.bars);
             redraw?.();
           } catch {
+            if (source !== active) return;
+            loading = false;
+            more = false;
             callback([], { forward: false });
+            refocus?.();
           }
         },
         subscribeBar: ({ callback }) => {
@@ -982,6 +1006,115 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       byTimestamp.set(kline.timestamp, kline);
       pushBar?.(kline);
       redraw?.();
+    },
+    focusDivergence({ event, result }, details, failed) {
+      const initial = source;
+      const data = result.data;
+      const values = data?.values[event.indicator];
+      const paneId = "sapio_divergence_pane";
+      const groupId = "sapio_divergence";
+      const original = chart.getBarSpace().bar;
+      const bars = chart.getDataList();
+      const offset = chart.getVisibleRange().realTo - bars.length;
+      const last = bars.at(-1)?.timestamp;
+      let frame = 0,
+        stopped = false,
+        indicator: string | null = null;
+      let requested: number | undefined;
+      const start = timestampOf(event.first.date),
+        end = timestampOf(event.second.date);
+      const schedule = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(show);
+      };
+      function show() {
+        if (stopped || source !== initial) return;
+        if (!data || !values) return failed();
+        const list = chart.getDataList();
+        const oldest = list[0]?.timestamp;
+        if (oldest == null) return failed();
+        if (start < oldest) {
+          if (loading) return;
+          if (!more || requested === oldest) return failed();
+          requested = oldest;
+          chart.scrollToDataIndex(0);
+          schedule();
+          return;
+        }
+        const left = list.findIndex((b) => b.timestamp === start),
+          right = list.findIndex((b) => b.timestamp === end);
+        if (left < 0 || right <= left) return failed();
+        const first = data.dates.indexOf(event.first.date);
+        if (first < 0 || data.dates.indexOf(event.second.date) - first !== right - left)
+          return failed();
+        for (let i = left; i <= right; i++) {
+          const j = first + i - left;
+          if (
+            list[i].timestamp !== timestampOf(data.dates[j]) ||
+            Math.abs(list[i].close - result.close[j]) > 0.0001 ||
+            Math.abs(list[i].high - result.high[j]) > 0.0001 ||
+            Math.abs(list[i].low - result.low[j]) > 0.0001
+          )
+            return failed();
+        }
+        if (!indicator) {
+          const series: Record<number, number> = {};
+          values.forEach((v, i) => {
+            if (v != null) series[timestampOf(data.dates[i])] = v;
+          });
+          indicator = chart.createIndicator(
+            { name: "sapioEvidence", shortName: event.indicator, paneId, extendData: series },
+            false,
+          );
+          if (!indicator) return failed();
+          const color = event.kind.endsWith("+") ? "#059669" : "#dc2626";
+          for (const [pane, key] of [
+            [CANDLE_PANE, "price"],
+            [paneId, "value"],
+          ] as const) {
+            const id = chart.createOverlay({
+              name: "segment",
+              paneId: pane,
+              groupId,
+              lock: true,
+              points: [
+                { timestamp: start, value: event.first[key] },
+                { timestamp: end, value: event.second[key] },
+              ],
+              styles: {
+                line: { color, size: 3, style: event.kind.startsWith("HD") ? "dashed" : "solid" },
+              },
+              onClick: () => details(),
+              onRightClick: (e) => e.preventDefault?.(),
+            });
+            if (!id) return failed();
+          }
+          schedule();
+          return;
+        }
+        const width = chart.getDom(CANDLE_PANE, "main")?.clientWidth ?? container.clientWidth;
+        chart.setBarSpace(Math.max(1, Math.min(50, width / (right - left + 14))));
+        chart.scrollToDataIndex((left + right) / 2 + width / (2 * chart.getBarSpace().bar) - 0.5);
+        refocus = undefined;
+      }
+      refocus = schedule;
+      schedule();
+      return () => {
+        stopped = true;
+        cancelAnimationFrame(frame);
+        if (refocus === schedule) refocus = undefined;
+        if (!source) return;
+        chart.removeOverlay({ groupId });
+        if (indicator) chart.removeIndicator({ id: indicator });
+        if (initial === source) {
+          chart.setBarSpace(original);
+          const endIndex = chart.getDataList().findIndex((bar) => bar.timestamp === last);
+          if (endIndex >= 0) {
+            const target = endIndex + 1 + offset;
+            chart.scrollByDistance((chart.getVisibleRange().realTo - target) * original);
+          }
+        }
+      };
     },
     setMarkers(livePrice, showLimits, layers) {
       markers = { livePrice, showLimits, getLayers: () => layers };
@@ -1041,6 +1174,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       chart.resize();
     },
     destroy() {
+      refocus = undefined;
       detach?.();
       dispose(container);
       applied.clear();

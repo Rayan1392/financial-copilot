@@ -1,3 +1,4 @@
+import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
 import { documentKey } from "@/lib/chart/drawings";
@@ -69,6 +70,7 @@ function ChartPage() {
   };
   const page = series.state.status === "ready" ? series.state.page : null;
   const structure = useStructure(page);
+  const viewer = useDivergenceFocus(page, indicators, MAX_PANES.desktop);
 
   return (
     <div dir="rtl" className="flex h-screen flex-col bg-background text-foreground">
@@ -182,6 +184,7 @@ function ChartPage() {
             <StructurePanel model={structure} />
             {page && (
               <DivergencePanel
+                viewer={viewer}
                 key={[
                   page.instrument.insCodeKey ?? page.instrument.symbol,
                   page.version,
@@ -225,6 +228,8 @@ function ChartPage() {
           )}
           {page && (
             <ChartCanvas
+              focus={viewer.focus}
+              onExitFocus={viewer.close}
               drawingSessions={drawingSessions}
               touch={false}
               layers={structure.layers}

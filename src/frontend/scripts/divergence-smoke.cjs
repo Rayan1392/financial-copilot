@@ -8,7 +8,16 @@ const esbuild = require("esbuild"),
       contents: `
 import {createRoot} from "react-dom/client";
 import {DivergencePanel} from "./src/components/chart/divergence-panel";
-createRoot(document.querySelector("#root")).render(<DivergencePanel page={{basis:"Adjusted",instrument:{symbol:"فولاد"},timeframe:"Daily",version:"1234567890abcdef"}}/>)
+import {ChartCanvas} from "./src/components/chart/chart-canvas";
+import {useDivergenceFocus} from "./src/components/chart/use-divergence-focus";
+const bars=Array.from({length:15},(_,i)=>({date:new Date(Date.UTC(2026,1,i+1)).toISOString().slice(0,10),shamsiDate:"1404/11/01",open:100-i,high:101-i,low:99-i,close:100-i,volume:300,flags:[]}))
+const page={basis:"Adjusted",instrument:{symbol:"فولاد"},timeframe:"Daily",version:"1234567890abcdef",bars,hasMore:false}
+const sessions=new Map(),indicators=[]
+function Main(){
+ const viewer=useDivergenceFocus(page,indicators,5)
+ return <><DivergencePanel page={page} viewer={viewer}/><ChartCanvas drawingSessions={sessions} touch={innerWidth<500} page={page} timeframe="D" loadOlder={async()=>({bars:[],hasMore:false})} indicators={indicators} latestBar={null} livePrice={null} showLimits={false} layers={[]} className="fixture" focus={viewer.focus} onExitFocus={viewer.close}/></>
+}
+createRoot(document.querySelector("#root")).render(<Main/>)
 `,
       resolveDir: process.cwd(),
     },
@@ -26,6 +35,7 @@ createRoot(document.querySelector("#root")).render(<DivergencePanel page={{basis
           build.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
             contents: `
 window.scans=0
+export async function getChartStatus(){return {enabled:true,advancedDrawings:false}}
 export async function getDivergenceStatus(){return {enabled:true,credits:1}}
 export async function scanDivergences(){
 window.scans++
@@ -50,7 +60,7 @@ return {version:"1234567890abcdef",open:close,high:close.map(x=>x+1),low:close.m
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e)));
       await page.setContent(
-        '<meta name="viewport" content="width=device-width"><main id="root" dir="rtl"></main>',
+        '<meta name="viewport" content="width=device-width"><style>.fixture{display:flex;height:480px;position:relative}.fixture [data-testid]{flex:1;min-width:0}.fixture>div:not([data-testid]){max-width:85px}</style><main id="root" dir="rtl"></main>',
       );
       await page.addScriptTag({ content: code.outputFiles[0].text });
       page.setDefaultTimeout(5000);
@@ -59,10 +69,17 @@ return {version:"1234567890abcdef",open:close,high:close.map(x=>x+1),low:close.m
       assert.equal(await page.evaluate(() => window.scans), 0);
       await click(page.locator("section button").first());
       const row = page.locator("button").filter({ hasText: "RD+" });
+      await page.locator('[data-testid="sapio-chart"] canvas').first().waitFor();
       await click(row);
+      const detail = page.getByRole("button", { name: /جزئیات/ });
+      await detail.waitFor();
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('[role="alert"]').count(), 0);
+      await click(detail);
       await page.locator("dialog[open]").waitFor();
       assert.equal(await page.locator("dialog svg circle").count(), 4);
       await click(page.locator("dialog button").first());
+      await click(page.getByRole("button", { name: "بازگشت به نمودار" }));
       const filter = page.getByRole("button", { name: "RSI", exact: true });
       await click(filter);
       assert.equal(await row.count(), 0);

@@ -102,6 +102,39 @@ export const openStructure = createServerFn({ method: "POST" })
     }
   });
 
+export const getDivergenceStatus = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<{ enabled: boolean; credits: number }>(
+      context,
+      "/api/v1/charts/divergences/status",
+    ),
+  );
+
+const divergenceInput = z.object({
+  symbol: z.string().trim().min(1).max(40),
+  version: z.string().length(16),
+  timeframe: z.enum(["Daily", "Weekly", "Monthly"]),
+  basis: z.literal("Adjusted"),
+});
+
+export const scanDivergences = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: z.input<typeof divergenceInput>) => divergenceInput.parse(data))
+  .handler(async ({ context, data }) => {
+    try {
+      return await financialCopilotServerApi<import("./divergences").ScanResult>(
+        context,
+        "/api/v1/charts/divergences",
+        { method: "POST", body: JSON.stringify(data) },
+      );
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError && error.status === 402)
+        return { status: "Insufficient" as const, data: null };
+      throw error;
+    }
+  });
+
 export const layoutRequest = createServerFn({ method: "POST" })
   .middleware([requireFinancialCopilotAuth])
   .inputValidator((data: { action: string; body: string }) =>

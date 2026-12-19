@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Security.Claims;
 using System.Text.Json;
 using FinancialCopilot.API.Controllers;
@@ -45,6 +46,21 @@ public sealed class ChartStructureAccess215Tests
         };
         bool Allowed(ChartAudience mode) => mode == ChartAudience.All || (admin && mode == ChartAudience.Admins);
         var access = new StructureAccess(structure);
+        var scan = new DivergenceRequest("فولاد", "1234567890abcdef", "Daily", "Adjusted");
+        Assert.IsType<NotFoundResult>(await controller.Divergences(scan, access, null!, null!, default));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
+        {
+            ["TechnicalChart:Divergences:Enabled"]="true", ["TechnicalChart:Divergences:RSI"]="true"
+        }).Build();
+        var gated = new ChartsController(new ChartSettings(chart),new AdminPolicy(admin),
+            NullLogger<ChartsController>.Instance,config) { ControllerContext=controller.ControllerContext };
+        var capability = Assert.IsType<OkObjectResult>(await gated.DivergenceStatus(access));
+        Assert.Equal(Allowed(chart) && Allowed(structure),
+            JsonSerializer.SerializeToElement(capability.Value).GetProperty("enabled").GetBoolean());
+        if (!Allowed(chart) || !Allowed(structure))
+            Assert.IsType<NotFoundResult>(await gated.Divergences(scan,access,null!,null!,default));
+        else
+            Assert.IsType<BadRequestResult>(await gated.Divergences(scan with { Basis="Raw" },access,null!,null!,default));
         var result = Assert.IsType<OkObjectResult>(await controller.StructureStatus(access));
         var enabled = Allowed(chart) && Allowed(structure);
         Assert.Equal(enabled, JsonSerializer.SerializeToElement(result.Value).GetProperty("enabled").GetBoolean());

@@ -1,6 +1,6 @@
 # Feature 215 C4.1 — Divergences on the Sapio chart
 
-Status: Gate A approved by Kamran on 2026-12-18 against 2776dc0d. Gate B and production activation pending.
+Status: Gate A approved by Kamran on 2026-12-18 against 2776dc0d. Gate B approved 2026-12-18. Production activation pending.
 
 ## Outcome and boundaries
 

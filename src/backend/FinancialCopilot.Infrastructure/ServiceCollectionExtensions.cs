@@ -1266,6 +1266,54 @@ public static class ServiceCollectionExtensions
             provider.GetService<FinancialCopilot.Application.DataTools.DataToolsOptions>() ?? new FinancialCopilot.Application.DataTools.DataToolsOptions()));
         services.AddSingleton<FinancialCopilot.Application.Scanner.Evaluation.IChatScreenerEvalRunner,
             FinancialCopilot.Infrastructure.Financial.Scanner.ChatScreenerEvalRunner>();
+        // Feature 217 phase 0: offline eval of the semantic front door (endpoint off by default). Production chat never
+        // resolves these; the reader has its own circuit, so its failures never touch the chat circuit (review R11).
+        services.AddOptions<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SemanticFrontDoorOptions>()
+            .BindConfiguration(FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SemanticFrontDoorOptions.SectionName)
+            .Validate(options => options.IsValid(out _), "SemanticFrontDoor settings are invalid: see SemanticFrontDoorOptions.IsValid for the allowed ranges.")
+            .ValidateOnStart();
+        services.AddSingleton(provider =>
+            provider.GetRequiredService<IOptions<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SemanticFrontDoorOptions>>().Value);
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.IFrontDoorPromptSource>(provider =>
+        {
+            var registry = provider.GetRequiredService<IConversationalCapabilityRegistry>();
+            var dataTools = provider.GetService<FinancialCopilot.Application.DataTools.DataToolsOptions>() ?? new FinancialCopilot.Application.DataTools.DataToolsOptions();
+            // Report Discussion is offered while its own switch is on (the unbound default is off).
+            var reportDiscussion = provider
+                .GetRequiredService<IOptions<FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionOptions>>().Value;
+            var conversationRoutes = reportDiscussion.Enabled
+                ? new HashSet<string>(StringComparer.Ordinal) { FinancialCopilot.Application.AI.ReportDiscussion.ReportDiscussionExecutionRoute.Code }
+                : new HashSet<string>(StringComparer.Ordinal);
+            return new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorPromptSource(() =>
+                FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorPrompt.Build(
+                    FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorIntentCatalog.Default.Offered(registry, conversationRoutes),
+                    FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorMetricCatalog.Default,
+                    new FinancialCopilot.Application.DataTools.DescribeFilterLanguageTool(dataTools).Execute()));
+        });
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.IFrontDoorEntityLookup>(provider =>
+            new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SymbolCatalogEntityLookup(provider.GetRequiredService<ISymbolCatalog>()));
+        services.AddSingleton(provider => new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorValidator(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.IFrontDoorEntityLookup>(),
+            FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorMetricCatalog.Default));
+        services.AddSingleton(provider => new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorReader(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SemanticFrontDoorOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.IIntentExtractor>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorValidator>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.IFrontDoorPromptSource>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddSingleton(_ => new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.FrontDoorScorer(
+            FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorIntentCatalog.Default));
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.IFrontDoorEvalPacer>(provider =>
+            new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.TimeProviderPacer(provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddSingleton(provider => new FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.FrontDoorEvaluation(
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.FrontDoorReader>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.FrontDoorScorer>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.IFrontDoorPromptSource>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.SemanticFrontDoorOptions>(),
+            provider.GetRequiredService<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.IFrontDoorEvalPacer>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        services.AddSingleton<FinancialCopilot.Application.AI.SemanticIntent.FrontDoor.Evaluation.IFrontDoorEvalRunner,
+            FinancialCopilot.Infrastructure.AI.SemanticIntent.FrontDoor.FrontDoorEvalRunner>();
         services.AddScoped<IScannerQueryPlanValidator, ScannerQueryPlanValidator>();
         services.AddScoped<IScannerResultColumnPolicy, ScannerResultColumnPolicy>();
         services.AddScoped<IScannerResultRanker, ScannerResultRanker>();

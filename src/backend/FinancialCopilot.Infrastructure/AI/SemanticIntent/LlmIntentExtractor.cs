@@ -55,5 +55,6 @@ public sealed class LlmIntentExtractor(IAiModelExecutionService executionService
         elapsed,
         usage.ProviderReportedCost,
         usage.ProviderReportedCurrency,
-        usage.FailureCode);
+        usage.FailureCode,
+        usage.AttemptNumber);
 }

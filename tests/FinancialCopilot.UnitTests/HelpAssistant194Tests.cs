@@ -217,6 +217,21 @@ public sealed class HelpAssistant194Tests
     }
 
     [Fact]
+    public async Task Ask_Timeout_SaysSlowNotUnavailable_AndGivesTheUnitBack()
+    {
+        // BUG-171: a timeout means a slow path; the asker is told to try again in a moment.
+        var harness = new Harness(options => options.SilentRetries = 0);
+        harness.Model.Fail(new HelpModelException(HelpTimeoutReasons.FirstByte, retryable: true));
+
+        var result = await harness.Helper.AskAsync(Ask("سلام"), CancellationToken.None);
+
+        Assert.Equal(HelpOutcomes.Timeout, result.Outcome);
+        Assert.Equal(HelpAssistantTexts.Slow, result.Answer);
+        Assert.Equal(30, result.RemainingToday);
+        Assert.Equal(HelpTimeoutReasons.FirstByte, harness.Log.Rows.Single().FailureReason);
+    }
+
+    [Fact]
     public async Task Ask_RetryableFailure_TriesFallbackOnce()
     {
         var harness = new Harness(options => options.Fallback = new() { Provider = "Gemini", Model = "g", ApiKey = "k" });

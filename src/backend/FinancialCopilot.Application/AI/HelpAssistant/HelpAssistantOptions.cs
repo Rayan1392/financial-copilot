@@ -23,7 +23,21 @@ public sealed class HelpAssistantOptions
     public HelpAssistantModelOptions Fallback { get; set; } = new();
 
     public int MaxOutputTokens { get; set; } = 1500;
-    public int TimeoutSeconds { get; set; } = 20;
+
+    /// <summary>
+    /// Total time for one question's model work, retries included (BUG-171: 20 → 45 s, so a slow but working path through
+    /// the AI egress tunnel still answers).
+    /// </summary>
+    public int TimeoutSeconds { get; set; } = 45;
+
+    /// <summary>BUG-171: a streamed call with no event within this time is treated as a stuck path and asked once more.</summary>
+    public int FirstByteTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>BUG-171: the longest silence between two events of a streamed answer.</summary>
+    public int IdleTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>BUG-171: repeats of the same model after a first-byte timeout, while the total budget allows one full wait.</summary>
+    public int SilentRetries { get; set; } = 1;
 
     /// <summary>Repeats of the same model after a quick refusal such as OpenAI's region 403 (BUG-136); 0 = none.</summary>
     public int QuickRefusalRetries { get; set; } = 4;
@@ -43,6 +57,10 @@ public sealed class HelpAssistantOptions
 
     public bool HasFallback => Fallback.IsConfigured;
 
+    /// <summary>BUG-171: the limits one <see cref="HelpModelCalls"/> run keeps to.</summary>
+    public HelpCallLimits CallLimits => new(
+        TimeSpan.FromSeconds(TimeoutSeconds), TimeSpan.FromSeconds(FirstByteTimeoutSeconds), QuickRefusalRetries, SilentRetries);
+
     /// <summary>Feature 197 FR-3: web and mobile follow <see cref="Enabled"/>; Telegram support follows its own switch only.</summary>
     public bool IsChannelEnabled(string channel) =>
         channel == HelpChannels.TelegramSupport ? TelegramSupport.Enabled : Enabled;
@@ -61,7 +79,12 @@ public sealed class HelpAssistantOptions
         Primary.Validate("HelpAssistant:Primary", required: true);
         Fallback.Validate("HelpAssistant:Fallback", required: false);
         Range(MaxOutputTokens, 100, 4000, nameof(MaxOutputTokens));
-        Range(TimeoutSeconds, 2, 60, nameof(TimeoutSeconds));
+        Range(TimeoutSeconds, 5, 90, nameof(TimeoutSeconds));
+        Range(FirstByteTimeoutSeconds, 2, 60, nameof(FirstByteTimeoutSeconds));
+        Range(IdleTimeoutSeconds, 2, 60, nameof(IdleTimeoutSeconds));
+        Range(SilentRetries, 0, 2, nameof(SilentRetries));
+        if (FirstByteTimeoutSeconds > TimeoutSeconds)
+            throw new InvalidOperationException("HelpAssistant:FirstByteTimeoutSeconds must not be more than TimeoutSeconds.");
         Range(QuickRefusalRetries, 0, 6, nameof(QuickRefusalRetries));
         Range(DailyLimitPerUser, 0, 1000, nameof(DailyLimitPerUser));
         Range(BurstPerMinute, 1, 120, nameof(BurstPerMinute));

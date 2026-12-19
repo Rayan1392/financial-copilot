@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FinancialCopilot.Application.AI.HelpAssistant;
+using FinancialCopilot.Application.Administration;
 using FinancialCopilot.Infrastructure.Conversations.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -36,7 +37,24 @@ public class HelpAssistant194ApiFactory : AuthenticationApiFactory
             services.AddSingleton<IHelpAssistantModel>(Model);
             services.RemoveAll<IHelpAssistantInteractionLog>();
             services.AddSingleton<IHelpAssistantInteractionLog>(Log);
+            // BUG-171: the status endpoint's usage numbers without a database.
+            services.RemoveAll<IAdminHelpAssistantReviewQueries>();
+            services.AddSingleton<IAdminHelpAssistantReviewQueries>(new UsageOnlyReviewQueries());
         });
+    }
+
+    private sealed class UsageOnlyReviewQueries : IAdminHelpAssistantReviewQueries
+    {
+        public Task<HelpReviewPage> GetPageAsync(Guid tenantId, HelpReviewQuery query, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<HelpReviewDetail?> GetDetailAsync(Guid tenantId, Guid id, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<HelpReviewSummary> GetSummaryAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<HelpReviewGaps> GetGapsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<HelpReviewUsage> GetUsageTodayAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new HelpReviewUsage(3, 2, 0));
     }
 }
 
@@ -167,6 +185,9 @@ public sealed class HelpAssistant194EndpointTests(HelpAssistant194ApiFactory fac
 
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/v1/admin/help-assistant/interactions?{range}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/v1/admin/help-assistant/status")).StatusCode);
+        // BUG-171: the status names the AI egress path; no tunnel configured here, so calls go direct.
+        var status = await reviewer.GetFromJsonAsync<JsonElement>("/api/v1/admin/help-assistant/status");
+        Assert.Equal("direct", status.GetProperty("egress").GetProperty("state").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(
             "/api/v1/admin/help-assistant/interactions?fromUtc=2026-01-01T00:00:00Z&toUtc=2026-12-08T00:00:00Z")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await reviewer.GetAsync(

@@ -127,7 +127,8 @@ public sealed class Feature201AiEgressTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var proxy = new Uri($"socks5://127.0.0.1:{port}");
+        // An HTTP proxy keeps the port-only probe; the SOCKS path probe is covered by HelpTunnelTimeoutBug171Tests.
+        var proxy = new Uri($"http://127.0.0.1:{port}");
         var logger = new ListLogger();
         var state = new AiEgressState();
         var monitor = new AiEgressMonitor(

@@ -4,9 +4,14 @@ import {
   scanTriangles,
   getFlagStatus,
   scanFlags,
+  getRectangleStatus,
+  scanRectangles,
 } from "@/lib/chart/chart.functions";
 import {
   triangleNames,
+  rangeHistory,
+  rangeMetrics,
+  rangeStates,
   visibleStructures,
   phaseNames,
   triangleTab,
@@ -36,12 +41,20 @@ export function TrianglePanel(props: PanelProps) {
     <>
       <StructureList {...props} flags={false} />
       <StructureList {...props} flags />
+      <StructureList {...props} flags={false} rectangle />
     </>
   );
 }
 
-function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: boolean }) {
-  const title = flags ? "پرچم و پرچم سه‌گوش" : "الگوهای مثلث";
+function StructureList({
+  rectangle = false,
+  flags,
+  page,
+  viewer,
+  onShow,
+}: PanelProps & { flags: boolean; rectangle?: boolean }) {
+  const [midpoint, setMidpoint] = useState(true);
+  const title = rectangle ? "مستطیل و محدودهٔ رِنج" : flags ? "پرچم و پرچم سه‌گوش" : "الگوهای مثلث";
   const [direction, setDirection] = useState("");
   const [access, setAccess] = useState<{ credits: number; kinds: TriangleKind[] }>();
   const [tab, setTab] = useState<keyof typeof tabs>("active");
@@ -51,7 +64,7 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
-    (flags ? getFlagStatus() : getTriangleStatus())
+    (rectangle ? getRectangleStatus() : flags ? getFlagStatus() : getTriangleStatus())
       .then((x) => {
         if (active.current && x.enabled) setAccess(x);
       })
@@ -59,21 +72,26 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
     return () => {
       active.current = false;
     };
-  }, [flags]);
+  }, [flags, rectangle]);
   if (!access) return null;
   if (page.basis !== "Adjusted")
     return <p className="p-2 text-xs">بررسی {title} به نمودار تعدیل‌شده نیاز دارد.</p>;
-  const data = visibleStructures(flags, viewer.triangles, viewer.flags);
+  const data = rectangle
+    ? viewer.rectangles
+    : visibleStructures(flags, viewer.triangles, viewer.flags);
+  const category = (t: Triangle) =>
+    t.range && rangeStates.some((state) => state === t.state) ? "active" : triangleTab(t.state);
   const matches = (t: Triangle) =>
-    (!kind || kind === t.kind) && (!direction || direction === t.direction);
-  const rows =
-    data?.events.filter((t) => triangleTab(t.state) === tab && matches(t)).reverse() ?? [];
+    rectangle
+      ? !direction || direction === t.state || direction === t.direction
+      : (!kind || kind === t.kind) && (!direction || direction === t.direction);
+  const rows = data?.events.filter((t) => category(t) === tab && matches(t)).reverse() ?? [];
   async function run() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const result = await (flags ? scanFlags : scanTriangles)({
+      const result = await (rectangle ? scanRectangles : flags ? scanFlags : scanTriangles)({
         data: {
           symbol: page.instrument.symbol,
           version: page.version,
@@ -89,7 +107,9 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
         result.timeframe === page.timeframe &&
         result.priceSource === (page.priceSource ?? "Close")
       )
-        (flags ? viewer.storeFlags : viewer.storeTriangles)(result.data);
+        (rectangle ? viewer.storeRectangles : flags ? viewer.storeFlags : viewer.storeTriangles)(
+          result.data,
+        );
       else setError(messages[result.status] ?? "بررسی الگوها در دسترس نیست.");
     } catch {
       if (active.current) setError("دریافت الگوها ناموفق بود.");
@@ -118,7 +138,7 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
         </>
       ) : (
         <>
-          {flags && (
+          {(flags || rectangle) && (
             <>
               <p className="my-2">
                 {page.instrument.symbol} ·{" "}
@@ -126,46 +146,79 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
                 {page.priceSource === "Last" ? "آخرین معامله" : "پایانی"}
               </p>
               <select
-                aria-label="جهت میله"
+                aria-label={rectangle ? "وضعیت محدوده" : "جهت میله"}
                 className="w-full rounded-md border bg-background p-2"
                 value={direction}
                 onChange={(e) => setDirection(e.target.value)}
               >
-                <option value="">هر دو جهت</option>
-                <option value="Up">صعودی</option>
-                <option value="Down">نزولی</option>
+                <option value="">{rectangle ? "همهٔ وضعیت‌ها" : "هر دو جهت"}</option>
+                {rectangle &&
+                  tab === "active" &&
+                  rangeStates.map((state) => (
+                    <option key={state} value={state}>
+                      {phaseNames[state]}
+                    </option>
+                  ))}
+                {rectangle &&
+                  tab === "history" &&
+                  (["Target", "Invalidated", "Expired", "Interrupted"] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {phaseNames[k]}
+                    </option>
+                  ))}
+                <option value="Up">{rectangle ? "شکست صعودی" : "صعودی"}</option>
+                <option value="Down">{rectangle ? "شکست نزولی" : "نزولی"}</option>
               </select>
             </>
           )}
-          {!flags && viewer.triangles && data.events.length < viewer.triangles.events.length && (
-            <p>موارد مشترک در بخش پرچم سه‌گوش نمایش داده می‌شوند.</p>
+          {!rectangle &&
+            !flags &&
+            viewer.triangles &&
+            data.events.length < viewer.triangles.events.length && (
+              <p>موارد مشترک در بخش پرچم سه‌گوش نمایش داده می‌شوند.</p>
+            )}
+          {rectangle ? (
+            <label className="flex items-center gap-2 py-2">
+              <input
+                type="checkbox"
+                checked={midpoint}
+                onChange={(e) => setMidpoint(e.target.checked)}
+              />
+              نمایش خط میانی هنگام انتخاب محدوده
+            </label>
+          ) : (
+            <select
+              aria-label={"نوع " + title}
+              className="my-2 w-full rounded-md border bg-background p-2"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
+              <option value="">همهٔ انواع</option>
+              {access.kinds.map((k) => (
+                <option key={k} value={k}>
+                  {triangleNames[k]}
+                </option>
+              ))}
+            </select>
           )}
-          <select
-            aria-label={"نوع " + title}
-            className="my-2 w-full rounded-md border bg-background p-2"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value="">همهٔ انواع</option>
-            {access.kinds.map((k) => (
-              <option key={k} value={k}>
-                {triangleNames[k]}
-              </option>
-            ))}
-          </select>
           <div className="flex flex-wrap gap-1">
-            {(Object.keys(tabs) as (keyof typeof tabs)[]).map((k) => (
-              <button
-                type="button"
-                key={k}
-                aria-pressed={tab === k}
-                onClick={() => setTab(k)}
-                className="min-h-9 rounded-md border px-2 aria-pressed:bg-primary/10 aria-pressed:text-primary"
-              >
-                {tabs[k]} (
-                {num(data.events.filter((x) => triangleTab(x.state) === k && matches(x)).length)})
-              </button>
-            ))}
+            {(Object.keys(tabs) as (keyof typeof tabs)[])
+              .filter((k) => !rectangle || k !== "pending")
+              .map((k) => (
+                <button
+                  type="button"
+                  key={k}
+                  aria-pressed={tab === k}
+                  onClick={() => {
+                    setTab(k);
+                    if (rectangle) setDirection("");
+                  }}
+                  className="min-h-9 rounded-md border px-2 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+                >
+                  {rectangle && k === "active" ? "جاری" : tabs[k]} (
+                  {num(data.events.filter((x) => category(x) === k && matches(x)).length)})
+                </button>
+              ))}
           </div>
           {!rows.length && (
             <p role="status" className="py-2">
@@ -179,14 +232,30 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
                 type="button"
                 className="block w-full border-b py-3 text-right"
                 onClick={() => {
-                  viewer.showPattern({ triangle: t, data });
+                  viewer.showPattern({
+                    triangle: rectangle
+                      ? {
+                          ...t,
+                          midpoint,
+                          relatedRanges: rangeHistory(t, viewer.triangles, viewer.flags),
+                        }
+                      : t,
+                    data,
+                  });
                   onShow?.();
                 }}
               >
                 {triangleNames[t.kind]} · {phaseNames[t.state]}{" "}
                 {t.direction === "Up" ? "صعودی" : t.direction === "Down" ? "نزولی" : ""}
                 <div className="mt-1 text-muted-foreground">
-                  {date(t.breakout?.date ?? t.available)} · {num(t.contacts.length)} برخورد{" "}
+                  {date(t.breakout?.date ?? t.available)} ·{" "}
+                  {num(t.contacts.length + (t.range?.laterTouches.length ?? 0))} برخورد{" "}
+                  {t.range && (
+                    <p>
+                      کف {num(t.lower.start)} · سقف {num(t.upper.start)} · موقعیت{" "}
+                      {num(rangeMetrics(t)!.position)}٪
+                    </p>
+                  )}
                   {t.retest ? "· پولبک" : ""}
                 </div>
               </button>
@@ -199,6 +268,7 @@ function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: bo
 }
 
 export function TriangleDetails({ item: t, close }: { item: Triangle; close: () => void }) {
+  const metrics = rangeMetrics(t);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -217,6 +287,39 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
         {triangleNames[t.kind]} · {phaseNames[t.state]}
       </strong>
       <p>نخستین تشخیص {date(t.available)}</p>
+      {t.range && metrics && (
+        <>
+          <p>
+            کف {num(metrics.floor)} · سقف {num(metrics.ceiling)} · ارتفاع {num(metrics.width)}
+          </p>
+          <p>
+            عمر {num(t.range.age)} فاصلهٔ کندلی · برخورد با کف {num(metrics.lows)} و سقف{" "}
+            {num(metrics.highs)}
+          </p>
+          <p>
+            قیمت بررسی‌شده {num(t.range.lastClose)} · موقعیت {num(metrics.position)}٪
+          </p>
+          <p>
+            فاصله تا کف {num(metrics.toFloor)} · تا سقف {num(metrics.toCeiling)}
+          </p>
+          {!t.breakout && (
+            <p>
+              شکست با بسته‌شدن بالاتر از {num(metrics.ceiling + t.range.margin)} یا پایین‌تر از{" "}
+              {num(metrics.floor - t.range.margin)}
+            </p>
+          )}
+          {t.relatedRanges?.map((x) => (
+            <details key={x.id}>
+              <summary>سابقهٔ {triangleNames[x.kind]}</summary>
+              {x.changes.map((c) => (
+                <p key={c.date + c.state}>
+                  {date(c.date)} · {phaseNames[c.state]}
+                </p>
+              ))}
+            </details>
+          ))}
+        </>
+      )}
       {t.pole && (
         <>
           <p>
@@ -245,8 +348,8 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
           ))}
         </details>
       )}
-      {t.kind !== "Flag" && <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>}
-      {t.contacts.map((c) => (
+      {!t.range && t.kind !== "Flag" && <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>}
+      {[...t.contacts, ...(t.range?.laterTouches ?? [])].map((c) => (
         <div key={c.date} className="flex justify-between">
           <span>
             {c.high ? "سقف" : "کف"} · {date(c.date)}

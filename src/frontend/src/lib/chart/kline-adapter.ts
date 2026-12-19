@@ -364,6 +364,40 @@ function registerOnce() {
         a.x + (bars.findIndex((z) => z.timestamp === timestampOf(date)) - left) * step;
       const figures: OverlayFigure[] = [];
       const label = labelLayout(bounding, current);
+      if (t.range) {
+        figures.push({
+          type: "rect",
+          attrs: { x: a.x, y: Math.min(a.y, c.y), width: b.x - a.x, height: Math.abs(c.y - a.y) },
+          styles: { style: "fill", color: "#548bea20" },
+        });
+        const guide = (price: number, title: string) => {
+          const y = yAxis.convertToPixel(price);
+          figures.push({
+            type: "line",
+            attrs: {
+              coordinates: [
+                { x: a.x, y },
+                { x: b.x, y },
+              ],
+            },
+            styles: { color: "#548bea", style: "dashed" },
+          });
+          if (title && y >= 0 && y < bounding.height)
+            figures.push(label(b.x, y, title + " " + price.toLocaleString("fa-IR")));
+        };
+        if (t.midpoint) guide((t.upper.start + t.lower.start) / 2, "");
+        if (!t.breakout) {
+          guide(t.upper.start + t.range.margin, "آستانهٔ بالا");
+          guide(t.lower.start - t.range.margin, "آستانهٔ پایین");
+        }
+        figures.push(
+          label(
+            x(t.available),
+            a.y,
+            "تشخیص " + new Date(t.available).toLocaleDateString("fa-IR", { timeZone: "UTC" }),
+          ),
+        );
+      }
       const apex = a.x + t.apexOffset * step;
       const peak = {
         x: apex,
@@ -378,14 +412,14 @@ function registerOnce() {
           attrs: { coordinates: [from, to] },
           styles: { color: "#548bea", size: 2 },
         });
-        if (t.kind !== "Flag" && peak.x > to.x)
+        if (!t.range && t.kind !== "Flag" && peak.x > to.x)
           figures.push({
             type: "line",
             attrs: { coordinates: [to, peak] },
             styles: { color: "#548bea", style: "dashed" },
           });
       }
-      if (t.kind !== "Flag" && apex >= 0 && apex < bounding.width)
+      if (!t.range && t.kind !== "Flag" && apex >= 0 && apex < bounding.width)
         figures.push(label(apex, peak.y, "رأس نظری"));
       if (t.pole) {
         const from = t.pole.start,
@@ -398,7 +432,7 @@ function registerOnce() {
         });
         figures.push(label(start.x, start.y, "میله " + from.price.toLocaleString("fa-IR")));
       }
-      for (const p of t.contacts)
+      for (const p of [...t.contacts, ...(t.range?.laterTouches ?? [])])
         figures.push({
           type: "circle",
           attrs: { x: x(p.date), y: yAxis.convertToPixel(p.price), r: 4 },

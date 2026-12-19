@@ -30,7 +30,7 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
     IChartStructureReader reader, ChartStructureBilling billing)
 {
     public async Task<TriangleResponse> TrianglesAsync(DivergenceRequest request, CurrentActor actor,
-        IReadOnlySet<string> enabled, string correlationId, CancellationToken token)
+        IReadOnlySet<string> enabled, string correlationId, CancellationToken token, bool flags = false)
     {
         if (enabled.Count == 0 || request.Basis != "Adjusted") return new("Unavailable");
         var instrument = await instruments.FindAsync(request.Symbol.Trim(), token);
@@ -43,7 +43,7 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (series == null) return new("InsufficientHistory");
         if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
             return new("MissingLast");
-        var result = TriangleEngine.Scan(series, enabled, token);
+        var result = flags ? FlagEngine.Scan(series, enabled, token) : TriangleEngine.Scan(series, enabled, token);
         if (result == null) return new("InsufficientHistory");
         await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
         return new(result.Events.Count == 0 ? "Empty" : "Ready", request.Version, result, request.PriceSource, request.Timeframe);

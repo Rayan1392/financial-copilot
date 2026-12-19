@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { getTriangleStatus, scanTriangles } from "@/lib/chart/chart.functions";
+import {
+  getTriangleStatus,
+  scanTriangles,
+  getFlagStatus,
+  scanFlags,
+} from "@/lib/chart/chart.functions";
 import {
   triangleNames,
+  visibleStructures,
   phaseNames,
   triangleTab,
   type TriangleKind,
@@ -19,15 +25,24 @@ const messages: Record<string, string> = {
   InsufficientHistory: "سابقهٔ معتبر کافی نیست.",
   MissingLast: "آخرین معامله ناقص است. قیمت پایانی را انتخاب کنید.",
 };
-export function TrianglePanel({
-  page,
-  viewer,
-  onShow,
-}: {
+type PanelProps = {
   page: ChartBarsPage;
   viewer: ReturnType<typeof useDivergenceFocus>;
   onShow?: () => void;
-}) {
+};
+
+export function TrianglePanel(props: PanelProps) {
+  return (
+    <>
+      <StructureList {...props} flags={false} />
+      <StructureList {...props} flags />
+    </>
+  );
+}
+
+function StructureList({ flags, page, viewer, onShow }: PanelProps & { flags: boolean }) {
+  const title = flags ? "پرچم و پرچم سه‌گوش" : "الگوهای مثلث";
+  const [direction, setDirection] = useState("");
   const [access, setAccess] = useState<{ credits: number; kinds: TriangleKind[] }>();
   const [tab, setTab] = useState<keyof typeof tabs>("active");
   const [kind, setKind] = useState("");
@@ -36,7 +51,7 @@ export function TrianglePanel({
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
-    getTriangleStatus()
+    (flags ? getFlagStatus() : getTriangleStatus())
       .then((x) => {
         if (active.current && x.enabled) setAccess(x);
       })
@@ -44,21 +59,21 @@ export function TrianglePanel({
     return () => {
       active.current = false;
     };
-  }, []);
+  }, [flags]);
   if (!access) return null;
   if (page.basis !== "Adjusted")
-    return <p className="p-2 text-xs">بررسی مثلث‌ها به نمودار تعدیل‌شده نیاز دارد.</p>;
-  const data = viewer.triangles;
+    return <p className="p-2 text-xs">بررسی {title} به نمودار تعدیل‌شده نیاز دارد.</p>;
+  const data = visibleStructures(flags, viewer.triangles, viewer.flags);
+  const matches = (t: Triangle) =>
+    (!kind || kind === t.kind) && (!direction || direction === t.direction);
   const rows =
-    data?.events
-      .filter((t) => triangleTab(t.state) === tab && (!kind || kind === t.kind))
-      .reverse() ?? [];
+    data?.events.filter((t) => triangleTab(t.state) === tab && matches(t)).reverse() ?? [];
   async function run() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const result = await scanTriangles({
+      const result = await (flags ? scanFlags : scanTriangles)({
         data: {
           symbol: page.instrument.symbol,
           version: page.version,
@@ -74,8 +89,8 @@ export function TrianglePanel({
         result.timeframe === page.timeframe &&
         result.priceSource === (page.priceSource ?? "Close")
       )
-        viewer.storeTriangles(result.data);
-      else setError(messages[result.status] ?? "بررسی مثلث‌ها در دسترس نیست.");
+        (flags ? viewer.storeFlags : viewer.storeTriangles)(result.data);
+      else setError(messages[result.status] ?? "بررسی الگوها در دسترس نیست.");
     } catch {
       if (active.current) setError("دریافت الگوها ناموفق بود.");
     } finally {
@@ -83,8 +98,8 @@ export function TrianglePanel({
     }
   }
   return (
-    <section aria-label="الگوهای مثلث" className="border-b border-hairline p-3 text-xs">
-      <strong>الگوهای مثلث</strong>
+    <section aria-label={title} className="border-b border-hairline p-3 text-xs">
+      <strong>{title}</strong>
       {!data ? (
         <>
           <p className="my-2">
@@ -97,19 +112,41 @@ export function TrianglePanel({
             disabled={busy}
             onClick={run}
           >
-            {busy ? "در حال بررسی…" : "بررسی مثلث‌ها"}
+            {busy ? "در حال بررسی…" : "بررسی " + title}
           </button>
           {error && <p role="alert">{error}</p>}
         </>
       ) : (
         <>
+          {flags && (
+            <>
+              <p className="my-2">
+                {page.instrument.symbol} ·{" "}
+                {{ Daily: "روزانه", Weekly: "هفتگی", Monthly: "ماهانه" }[page.timeframe]} ·{" "}
+                {page.priceSource === "Last" ? "آخرین معامله" : "پایانی"}
+              </p>
+              <select
+                aria-label="جهت میله"
+                className="w-full rounded-md border bg-background p-2"
+                value={direction}
+                onChange={(e) => setDirection(e.target.value)}
+              >
+                <option value="">هر دو جهت</option>
+                <option value="Up">صعودی</option>
+                <option value="Down">نزولی</option>
+              </select>
+            </>
+          )}
+          {!flags && viewer.triangles && data.events.length < viewer.triangles.events.length && (
+            <p>موارد مشترک در بخش پرچم سه‌گوش نمایش داده می‌شوند.</p>
+          )}
           <select
-            aria-label="نوع مثلث"
+            aria-label={"نوع " + title}
             className="my-2 w-full rounded-md border bg-background p-2"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
-            <option value="">همهٔ مثلث‌ها</option>
+            <option value="">همهٔ انواع</option>
             {access.kinds.map((k) => (
               <option key={k} value={k}>
                 {triangleNames[k]}
@@ -126,12 +163,7 @@ export function TrianglePanel({
                 className="min-h-9 rounded-md border px-2 aria-pressed:bg-primary/10 aria-pressed:text-primary"
               >
                 {tabs[k]} (
-                {num(
-                  data.events.filter(
-                    (x) => triangleTab(x.state) === k && (!kind || x.kind === kind),
-                  ).length,
-                )}
-                )
+                {num(data.events.filter((x) => triangleTab(x.state) === k && matches(x)).length)})
               </button>
             ))}
           </div>
@@ -185,7 +217,35 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
         {triangleNames[t.kind]} · {phaseNames[t.state]}
       </strong>
       <p>نخستین تشخیص {date(t.available)}</p>
-      <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>
+      {t.pole && (
+        <>
+          <p>
+            میلهٔ {t.direction === "Up" ? "صعودی" : "نزولی"} از {date(t.pole.start.date)} ·{" "}
+            {num(t.pole.start.price)} تا {num(t.contacts[0].price)}
+          </p>
+          <p>
+            ارتفاع میله {num(Math.abs(t.contacts[0].price - t.pole.start.price))} · اصلاح{" "}
+            {num(100 * t.pole.retracement)}٪
+          </p>
+          <p>
+            حجم اصلاح نسبت به میله{" "}
+            {t.pole.consolidationVolumeRatio == null
+              ? "نامشخص"
+              : num(t.pole.consolidationVolumeRatio) + " برابر"}
+          </p>
+        </>
+      )}
+      {t.relatedTriangle && (
+        <details>
+          <summary>سابقهٔ مثلث متقارن</summary>
+          {t.relatedTriangle.changes.map((x) => (
+            <p key={x.date + x.state}>
+              {date(x.date)} · {phaseNames[x.state]}
+            </p>
+          ))}
+        </details>
+      )}
+      {t.kind !== "Flag" && <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>}
       {t.contacts.map((c) => (
         <div key={c.date} className="flex justify-between">
           <span>
@@ -206,7 +266,7 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
             {t.volumeRatio == null
               ? "نامشخص"
               : num(t.volumeRatio) +
-                " برابر میانگین ۲۰ کندل قبلی" +
+                (t.pole ? " برابر میانگین دورهٔ اصلاح" : " برابر میانگین ۲۰ کندل قبلی") +
                 (t.volumeRatio >= 1.5 ? " · بالا" : "")}
           </p>
           <p>سطح ابطال {num(t.invalidation!)}</p>

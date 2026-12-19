@@ -2,7 +2,8 @@
 FROM node:22-bookworm-slim AS telegram-images
 WORKDIR /repo/src/frontend
 COPY src/frontend/package.json src/frontend/package-lock.json ./
-RUN npm ci
+# BUG-174: the npm cache survives builds, so npm ci downloads a package once per server.
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked npm ci
 COPY src/frontend/ ./
 RUN npm run build:telegram-image
 
@@ -15,13 +16,15 @@ COPY src/backend/FinancialCopilot.Billing/FinancialCopilot.Billing.csproj src/ba
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
 COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/FinancialCopilot.HedgeSolver.Contracts.csproj src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Infrastructure/FinancialCopilot.Infrastructure.csproj src/backend/FinancialCopilot.Infrastructure/
-RUN dotnet restore src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj
+# BUG-174: NuGet packages live in a BuildKit cache that survives builds, so a package is downloaded once per server
+# (restore and publish both mount it; publish runs --no-restore and reads the same folder).
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj
 
 COPY src/backend/ src/backend/
 COPY docs/samim-font-v2.0.1/ docs/samim-font-v2.0.1/
 COPY specs/141-schema-aware-semantic-query-engine/SemanticCatalog/ specs/141-schema-aware-semantic-query-engine/SemanticCatalog/
 COPY specs/141-schema-aware-semantic-query-engine/artifacts/navigation-hierarchy.yaml specs/141-schema-aware-semantic-query-engine/artifacts/navigation-hierarchy.yaml
-RUN dotnet publish src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/backend/FinancialCopilot.API/FinancialCopilot.API.csproj \
     --configuration Release \
     --no-restore \
     --output /app/publish \

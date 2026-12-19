@@ -4,10 +4,12 @@ WORKDIR /src
 COPY src/backend/FinancialCopilot.TelegramGateway/FinancialCopilot.TelegramGateway.csproj src/backend/FinancialCopilot.TelegramGateway/
 COPY src/backend/FinancialCopilot.Application/FinancialCopilot.Application.csproj src/backend/FinancialCopilot.Application/
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
-RUN dotnet restore src/backend/FinancialCopilot.TelegramGateway/FinancialCopilot.TelegramGateway.csproj
+# BUG-174: NuGet packages live in a BuildKit cache that survives builds, so a package is downloaded once per server
+# (restore and publish both mount it; publish runs --no-restore and reads the same folder).
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/backend/FinancialCopilot.TelegramGateway/FinancialCopilot.TelegramGateway.csproj
 
 COPY src/backend/ src/backend/
-RUN dotnet publish src/backend/FinancialCopilot.TelegramGateway/FinancialCopilot.TelegramGateway.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/backend/FinancialCopilot.TelegramGateway/FinancialCopilot.TelegramGateway.csproj \
     --configuration Release \
     --no-restore \
     --output /app/publish \

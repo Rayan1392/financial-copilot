@@ -12,7 +12,8 @@ ENV VITE_FINANCIAL_COPILOT_INTERNAL_API_BASE_URL=$VITE_FINANCIAL_COPILOT_INTERNA
 ENV VITE_MOBILE_AUTO_REDIRECT=$VITE_MOBILE_AUTO_REDIRECT
 
 COPY src/frontend/package.json src/frontend/package-lock.json ./
-RUN npm ci
+# BUG-174: the npm cache survives builds, so npm ci downloads a package once per server.
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked npm ci
 COPY CHANGELOG.md /repo/CHANGELOG.md
 COPY src/frontend/ ./
 RUN npm run build

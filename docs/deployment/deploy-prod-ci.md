@@ -31,6 +31,8 @@ git push origin v1.8.0
 2. checkout سرور فقط به‌صورت fast-forward روی commit تگ می‌رود؛ workflow و اسکریپت VPS هر دو تأیید می‌کنند که commit در تاریخچهٔ `prod` قرار دارد.
 3. اگر compose سرویس‌های api، worker و frontend را به `IMAGE_TAG` resolve نکند (مثلاً چون در `docker-compose.override.yml` pin شده‌اند)، deploy قبل از build متوقف می‌شود.
 4. imageهای `api`، `worker` و `frontend` روی خود سرور build می‌شوند. tag هر image، hash کوتاه همان commit است.
+   - بسته‌های NuGet و npm در cache پایدار BuildKit می‌مانند (`id=nuget`، `id=npm`)، پس هر بسته فقط یک بار روی سرور دانلود می‌شود؛ پاک‌سازی دیسک این cache را پاک نمی‌کند (BUG-174).
+   - هر build در گروه فرایند خودش اجرا می‌شود و حداکثر ۴۵ دقیقه وقت دارد. اگر دانلودی گیر کند، build متوقف می‌شود و deploy با پیام `build of … took longer than 45 min` شکست می‌خورد؛ نسخهٔ فعلی سرور دست نمی‌خورد.
 5. مقدار `IMAGE_TAG` در `.env` به tag جدید تغییر می‌کند و فقط همین سه سرویس recreate می‌شوند (`--no-deps`).
 6. تأیید سلامت:
    - `http://127.0.0.1:5074/health` باید تا ۱۰ دقیقه `Healthy` برگرداند (migrationها هنگام شروع API اجرا می‌شوند)؛
@@ -53,6 +55,22 @@ PostgreSQL، Redis، RabbitMQ و Telegram gateway هرگز لمس نمی‌شو�
 ## فایل override سرور
 
 `docker-compose.override.yml` روی سرور track نمی‌شود و فقط باید image نسخه Telegram gateway را pin کند. اگر api، worker یا frontend در آن pin شوند، deploy عمداً متوقف می‌شود.
+
+## Deploy گیرکرده، لغو و قفل deploy (BUG-174)
+
+- هر deploy قفل `/run/lock/financial-copilot-deploy.lock` را می‌گیرد. اگر deploy دیگری در حال اجرا باشد، اجرای جدید با `FAILED: another deploy is running` تمام می‌شود.
+- لغو اجرا در Actions اتصال SSH را می‌بندد. اسکریپت با بسته شدن اتصال، کل گروه فرایند build (از جمله `docker-buildx`) را متوقف می‌کند، پس فرایندی روی سرور نمی‌ماند.
+- اگر قفل فقط در دست فرایندهایی باشد که از یک deploy قبلی مانده‌اند، deploy بعدی آن‌ها را متوقف می‌کند، در log می‌نویسد `the lock is held only by processes left over from an earlier deploy…` و ادامه می‌دهد. دو حالت این‌طور حساب می‌شوند:
+  - اسکریپت deployی که اتصال SSH آن بسته شده (`bash -s -- <sha>` با PPID 1) و همهٔ فرزندانش؛
+  - `docker-buildx bake` یتیم (PPID 1).
+
+  هر نگه‌دارندهٔ دیگری، از جمله deploy زنده‌ای که از `sshd` آمده، deploy را متوقف می‌کند.
+- deployی که اتصال SSH آن بسته شده، تا اولین باری که چیزی چاپ کند (یا تا سقف ۴۵ دقیقهٔ build) زنده می‌ماند و قفل را نگه می‌دارد؛ deploy بعدی آن را با قاعدهٔ بالا آزاد می‌کند.
+- برای دیدن نگه‌دارندهٔ قفل روی سرور:
+
+  `lsof /run/lock/financial-copilot-deploy.lock` و سپس `ps -o pid,ppid,etimes,args -p <PID>`
+
+  فرایندی را که deploy زنده‌ای نیست فقط با تأیید مالک متوقف کنید.
 
 ## Deploy مجدد یا rollback دستی
 

@@ -8,12 +8,14 @@ COPY src/backend/FinancialCopilot.Billing/FinancialCopilot.Billing.csproj src/ba
 COPY src/backend/FinancialCopilot.Domain/FinancialCopilot.Domain.csproj src/backend/FinancialCopilot.Domain/
 COPY src/backend/FinancialCopilot.HedgeSolver.Contracts/FinancialCopilot.HedgeSolver.Contracts.csproj src/backend/FinancialCopilot.HedgeSolver.Contracts/
 COPY src/backend/FinancialCopilot.Infrastructure/FinancialCopilot.Infrastructure.csproj src/backend/FinancialCopilot.Infrastructure/
-RUN dotnet restore src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj
+# BUG-174: NuGet packages live in a BuildKit cache that survives builds, so a package is downloaded once per server
+# (restore and publish both mount it; publish runs --no-restore and reads the same folder).
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet restore src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj
 
 COPY src/backend/ src/backend/
 # Infrastructure embeds the Samim font (statement pictures); the build fails without it.
 COPY docs/samim-font-v2.0.1/ docs/samim-font-v2.0.1/
-RUN dotnet publish src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj \
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked dotnet publish src/backend/FinancialCopilot.McpServer/FinancialCopilot.McpServer.csproj \
     --configuration Release \
     --no-restore \
     --output /app/publish \

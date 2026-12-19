@@ -32,3 +32,7 @@ Required per family: precision >= 0.80, recall >= 0.70, minimum sample counts an
 ## C4.1 offline evaluation
 
 Run `python divergence_score.py windows.json` on a frozen holdout. Supply a JSON array, one complete reviewed window per instrument/timeframe. Each row has instrument, timeframe, reviewed (true), scan (the frozen C4.1 response) and labels (independent confirmed events containing indicator, kind, first.date and second.date). Freeze labels before revealing predictions. Only include assessable events with three subsequent closed bars. Match exact anchors. Record excluded instruments and unavailable detectors separately. The five-bar raw close return starts at confirmation and excludes censored observations. It is not precision. Wilson intervals are descriptive because events may be correlated. Keep private datasets outside Git.
+
+## C4.2 double patterns
+
+Run `python pattern_score.py windows.json` offline. Supply an array with one record per instrument/timeframe containing instrument, timeframe, reviewed=true, enabled (Top and/or Bottom), scan (frozen pattern API result) and labels (independently reviewed confirmed cases with kind and first, neck, second and breakout date objects). Freeze the same algorithm revision and holdout before matching. Score exact dates, including historically confirmed terminal cases. Exclude provisional events. Report the five-bar raw close change separately from geometry and record censored cases. Keep private datasets outside Git.

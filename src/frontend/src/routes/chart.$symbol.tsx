@@ -1,4 +1,5 @@
 import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
+import { PatternPanel } from "@/components/chart/pattern-panel";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
 import { documentKey } from "@/lib/chart/drawings";
@@ -182,6 +183,13 @@ function ChartPage() {
               اندیکاتورها
             </h2>
             <StructurePanel model={structure} />
+            {page && (
+              <PatternPanel
+                key={[page.instrument.symbol, page.version, page.timeframe, page.basis].join("/")}
+                page={page}
+                viewer={viewer}
+              />
+            )}
             {page && (
               <DivergencePanel
                 viewer={viewer}

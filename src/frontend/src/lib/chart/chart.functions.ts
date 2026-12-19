@@ -135,6 +135,32 @@ export const scanDivergences = createServerFn({ method: "POST" })
     }
   });
 
+export const getPatternStatus = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<{ enabled: boolean; credits: number }>(
+      context,
+      "/api/v1/charts/patterns/status",
+    ),
+  );
+
+export const scanPatterns = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: z.input<typeof divergenceInput>) => divergenceInput.parse(data))
+  .handler(async ({ context, data }) => {
+    try {
+      return await financialCopilotServerApi<import("./patterns").PatternResponse>(
+        context,
+        "/api/v1/charts/patterns",
+        { method: "POST", body: JSON.stringify(data) },
+      );
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError && error.status === 402)
+        return { status: "Insufficient" as const, data: null };
+      throw error;
+    }
+  });
+
 export const layoutRequest = createServerFn({ method: "POST" })
   .middleware([requireFinancialCopilotAuth])
   .inputValidator((data: { action: string; body: string }) =>

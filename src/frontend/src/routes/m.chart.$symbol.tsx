@@ -1,4 +1,5 @@
 import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
+import { PatternPanel } from "@/components/chart/pattern-panel";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
 import { documentKey } from "@/lib/chart/drawings";
@@ -230,6 +231,14 @@ function MobileChart() {
         fullHeight
       >
         <StructurePanel model={structure} />
+        {page && (
+          <PatternPanel
+            key={[page.instrument.symbol, page.version, page.timeframe, page.basis].join("/")}
+            page={page}
+            viewer={viewer}
+            onShow={closeSheet}
+          />
+        )}
         {page && (
           <DivergencePanel
             viewer={viewer}

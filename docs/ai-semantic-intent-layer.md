@@ -77,7 +77,8 @@ never calls it (architecture test `SemanticFrontDoor217ArchitectureTests`). Spec
   calls (S5). It reads only: no executor, billing, conversation write or logging.
 - Eval: `POST/GET/DELETE /api/v1/admin/front-door/eval` (`DataAdmin`), answers 404 unless
   `SemanticFrontDoor:EvalEnabled` (`FRONT_DOOR_EVAL_ENABLED`, default `false`). One run at a time, at most 600
-  items, 2 s between items, caps on provider calls, cost ($3) and duration (90 min). Items carry the question and a
+  items, 2 s between items, caps on provider calls, cost (`FRONT_DOOR_EVAL_MAX_COST_USD`, default $3) and duration (90 min). The cost uses the
+  provider's USD cost when reported, else the `FRONT_DOOR_EVAL_*_USD_PER_MILLION` token prices. Items carry the question and a
   snapshot of earlier turns for the reader, and gold labels plus the logged legacy outcome for the scorer only (S1).
   The report (header with prompt hash, catalog and schema version; metrics with Wilson intervals; per-item readings)
   lives in memory only: save it before turning the switch off or restarting the API (S7). Logs carry the run id,

@@ -97,7 +97,8 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
   | regression | 88 | `e027c4ca72291351dcdbb47088da31068848b7addba1f4f6aa7b64948b550cd5` | `d91ec9c35b80e1a0f0b9153d91e379b5a2863a6cf454a8638df08b3a09a4c222` |
   | consistency | 50 × 3 | `c134810752e69a43548f7d387667cdbba08f5a26f112c7ca6450bc06057680a0` | `3c18bc8da258e26fb102e40dcee660196f724d9e956653378715c6c5fe6a0755` |
 - [x] 4.6 One request file per dataset (dev, holdout, regression, consistency 50 × 3), checked against the catalog
-  and the request limits. Holdout at default prices may reach the $3 cost cap: raise `MaxCostUsdPerRun` for that run.
+  and the request limits. Cost cap per run is `FRONT_DOOR_EVAL_MAX_COST_USD` (owner: $2 for the Holdout run, OQ-653); check the Dev
+  report's cost per item first.
 
 ### 5. Runs and report (owner starts live calls, OQ-641)
 

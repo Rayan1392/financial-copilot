@@ -23,13 +23,21 @@ public sealed record StructureResult(TrendState Trend, IReadOnlyList<Swing> Swin
 public static class StructureEngine
 {
     public const string Version = "c3-daily-1";
-    private const int Radius = 3;
+    internal const int Radius = 3;
 
     public static StructureResult Evaluate(TechnicalSeries series)
     {
         ArgumentNullException.ThrowIfNull(series);
         if (series.Timeframe != TechnicalTimeframe.Daily || series.Basis != PriceBasis.Close)
             throw new ArgumentException("Expected adjusted daily closes.", nameof(series));
+        return Analyze(series, true);
+    }
+
+    internal static IReadOnlyList<Swing> ConfirmedSwings(TechnicalSeries series) =>
+        Analyze(series, false).Swings;
+
+    private static StructureResult Analyze(TechnicalSeries series, bool includeShapes)
+    {
         if (series.Count < 14 + Radius)
             return new(TrendState.Unknown, [], []);
 
@@ -67,7 +75,7 @@ public static class StructureEngine
             var pivot = new Swing(index, series.Dates[index], series.Dates[today], high, price, label);
             same.Add(pivot);
             swings.Add(pivot);
-            StructureGeometry.AddCandidates(shapes, same, other, range);
+            if (includeShapes) StructureGeometry.AddCandidates(shapes, same, other, range);
         }
 
         return new(Trend(series, highs, lows), swings,

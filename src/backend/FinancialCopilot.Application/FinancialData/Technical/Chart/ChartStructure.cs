@@ -25,6 +25,25 @@ public interface IChartStructureReader
 public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, TechnicalInputReader inputs,
     IChartStructureReader reader, ChartStructureBilling billing)
 {
+    public async Task<DivergenceResponse> ScanAsync(DivergenceRequest request, CurrentActor actor,
+        IReadOnlySet<string> allowed, string correlationId, CancellationToken token)
+    {
+        if (allowed.Count == 0 || request.Basis != "Adjusted") return new("Unavailable");
+        var instrument = await instruments.FindAsync(request.Symbol.Trim(), token);
+        if (instrument == null) return new("Unavailable");
+        var input = await inputs.ReadAsync(instrument.InsCode, token);
+        if (input == null || input.Bars.Count == 0) return new("Unavailable");
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted) != request.Version) return new("Stale");
+        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe);
+        if (series == null) return new("InsufficientHistory");
+        var result = DivergenceEngine.Scan(series, allowed, token);
+        if (result == null) return new("InsufficientHistory");
+        var reply = new DivergenceResponse(result.Events.Count == 0 ? "Empty" : "Ready", request.Version,
+            result, series.Open, series.High, series.Low, series.Close);
+        await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
+        return reply;
+    }
+
     public async Task<StructureResponse> OpenAsync(ChartStructureRequest request, CurrentActor actor,
         string correlationId, CancellationToken token)
     {

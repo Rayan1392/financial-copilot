@@ -1,6 +1,8 @@
 import type { PatternData, Point } from "./patterns";
 
 export const triangleNames = {
+  Flag: "پرچم",
+  Pennant: "پرچم سه‌گوش",
   Ascending: "مثلث صعودی",
   Descending: "مثلث نزولی",
   Symmetrical: "مثلث متقارن",
@@ -19,6 +21,8 @@ export const phaseNames = {
 export type Triangle = {
   id: string;
   kind: TriangleKind;
+  pole?: { start: Point; retracement: number; consolidationVolumeRatio: number | null } | null;
+  relatedTriangle?: Triangle;
   contacts: (Point & { high: boolean; confirmed: string; index: number })[];
   upper: { start: number; slope: number };
   lower: { start: number; slope: number };
@@ -57,4 +61,20 @@ export function trianglePoints(t: Triangle, dates: string[]) {
     { date: first, price: line.start },
     { date: end, price: line.start + n * line.slope },
   ]);
+}
+
+export function visibleStructures(flags: boolean, triangles?: TriangleData, poles?: TriangleData) {
+  const data = flags ? poles : triangles;
+  if (!data || !triangles || !poles) return data;
+  const key = (t: Triangle) => t.contacts.map((p) => p.date).join("/");
+  const matches = new Map(
+    triangles.events.filter((t) => t.kind === "Symmetrical").map((t) => [key(t), t]),
+  );
+  const pennants = new Set(poles.events.filter((t) => t.kind === "Pennant").map(key));
+  const events = flags
+    ? data.events.map((t) =>
+        t.kind === "Pennant" ? { ...t, relatedTriangle: matches.get(key(t)) } : t,
+      )
+    : data.events.filter((t) => t.kind !== "Symmetrical" || !pennants.has(key(t)));
+  return { ...data, events };
 }

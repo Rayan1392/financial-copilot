@@ -10,7 +10,7 @@ public sealed record TriangleLine(double Start, double Slope)
 public sealed record TriangleEvent(string Id, string Kind, Swing[] Contacts, DateOnly Available,
     TriangleLine Upper, TriangleLine Lower, double ApexOffset, DateOnly End, string State,
     PatternPoint? Breakout, string? Direction, double? Boundary, double? Target, double? Invalidation,
-    double? VolumeRatio, DateOnly? Retest, IReadOnlyList<PatternChange> Changes);
+    double? VolumeRatio, DateOnly? Retest, IReadOnlyList<PatternChange> Changes, PoleEvidence? Pole = null);
 public sealed record TriangleScan(string Algorithm, DateOnly AsOf, IReadOnlyList<TriangleEvent> Events,
     IReadOnlyList<DateOnly> Dates, double[] High, double[] Low, double[] Close);
 

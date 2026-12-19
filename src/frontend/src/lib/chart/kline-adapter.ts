@@ -378,14 +378,26 @@ function registerOnce() {
           attrs: { coordinates: [from, to] },
           styles: { color: "#548bea", size: 2 },
         });
-        if (peak.x > to.x)
+        if (t.kind !== "Flag" && peak.x > to.x)
           figures.push({
             type: "line",
             attrs: { coordinates: [to, peak] },
             styles: { color: "#548bea", style: "dashed" },
           });
       }
-      if (apex >= 0 && apex < bounding.width) figures.push(label(apex, peak.y, "رأس نظری"));
+      if (t.kind !== "Flag" && apex >= 0 && apex < bounding.width)
+        figures.push(label(apex, peak.y, "رأس نظری"));
+      if (t.pole) {
+        const from = t.pole.start,
+          to = t.contacts[0];
+        const start = { x: x(from.date), y: yAxis.convertToPixel(from.price) };
+        figures.push({
+          type: "line",
+          attrs: { coordinates: [start, { x: x(to.date), y: yAxis.convertToPixel(to.price) }] },
+          styles: { size: 3, color: t.direction === "Up" ? "#059669" : "#dc2626" },
+        });
+        figures.push(label(start.x, start.y, "میله " + from.price.toLocaleString("fa-IR")));
+      }
       for (const p of t.contacts)
         figures.push({
           type: "circle",
@@ -1203,7 +1215,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       let requested: number | undefined;
       const firstDate =
         "triangle" in focus
-          ? focus.triangle.contacts[0].date
+          ? (focus.triangle.pole?.start.date ?? focus.triangle.contacts[0].date)
           : "pattern" in focus
             ? focus.pattern.first.date
             : focus.event.first.date;
@@ -1249,7 +1261,11 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         }
         if (triangle && !drawn) {
           const coords = trianglePoints(triangle, data.dates);
-          if (coords.length !== 4) return failed();
+          if (
+            coords.length !== 4 ||
+            (triangle.pole && !byTimestamp.has(timestampOf(triangle.pole.start.date)))
+          )
+            return failed();
           const id = chart.createOverlay({
             name: "sapioTriangle",
             paneId: CANDLE_PANE,

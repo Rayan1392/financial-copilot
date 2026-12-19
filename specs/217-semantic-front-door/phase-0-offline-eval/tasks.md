@@ -102,12 +102,23 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
 
 ### 5. Runs and report (owner starts live calls, OQ-641)
 
-- [ ] 5.1 Release with the switch off (normal release, no CHANGELOG line, no migration).
-- [ ] 5.2 Owner turns the switch on, runs Dev; prompt and examples may be tuned on Dev only.
-- [ ] 5.3 Owner runs Holdout and Regression once with the frozen prompt (S8); then the consistency subset; saves every report to the private folder (S7); switch off.
-- [ ] 5.4 Disagreement review; logged label corrections; recompute.
-- [ ] 5.5 `report.md`: aggregates only, header, the three owner examples, recommendation on one-call vs two-step
-  and on bare-symbol latency; owner reviews against OQ-646 (AC-9).
+- [x] 5.1 Release with the switch off (normal release, no CHANGELOG line, no migration). Tagged in v2.9.0, whose
+  deploy was cancelled (BUG-174); reached production with v2.10.0 on 2026-12-19.
+- [x] 5.2 Owner turns the switch on, runs Dev; prompt and examples may be tuned on Dev only. 2026-12-19: the owner
+  turned the switch on (cap $2) and started a first run from the browser console, lost when the v2.11.0 deploy
+  restarted the API (reports live in memory); a 2-item smoke run then checked the path. At the owner's request
+  («تست تا سقف 2 دلاری انجام بده», OQ-641) the agent ran Dev from the owner's admin session in the desktop app's
+  browser: 142 items, $0.93. No prompt or example was tuned (same prompt hash in every run).
+- [x] 5.3 Owner runs Holdout and Regression once with the frozen prompt (S8); then the consistency subset; saves every
+  report to the private folder (S7); switch off. 2026-12-19, agent at the owner's request: cap raised to $3 for
+  Holdout (owner's answer to OQ-653's follow-up); Holdout 340 items $2.45, Regression 88 items $0.51, consistency
+  50 × 3 $0.92; every report saved before any restart; switch off and API restarted at the end.
+- [x] 5.4 Disagreement review; logged label corrections; recompute. Every miss of Dev, Holdout and Regression read
+  again; 30 labels corrected under existing labeling rules (10 of them the P/E and P/S code), logged in the private
+  README with the v2 gold hashes; corrected items re-scored. Summary in `report.md` §3.
+- [~] 5.5 `report.md`: aggregates only, header, the three owner examples, recommendation on one-call vs two-step
+  and on bare-symbol latency; owner reviews against OQ-646 (AC-9). Written 2026-12-19; four of six thresholds not met
+  on Holdout; the owner's review and decision (OQ-654) are open.
 
 ### 6. Docs
 

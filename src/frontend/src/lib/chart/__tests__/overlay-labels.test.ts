@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { fibLabel, labelLayout, labelStyle } from "../overlay-labels";
+import { fibLabel, labelLayout, labelStyle, liveTag } from "../overlay-labels";
 function luminance(hex: string) {
   const [r, g, b] = hex
     .slice(1)
@@ -21,11 +21,9 @@ it("formats retracement and extension without rounding to whole rials", () => {
   expect(fibLabel(61.8, 2469.25)).toContain("۶۱٫۸٪  ·  ۲٬۴۶۹٫۲۵");
 });
 it("staggered labels stay within a narrow pane", () => {
-  const mock = vi
-    .spyOn(HTMLCanvasElement.prototype, "getContext")
-    .mockReturnValue({
-      measureText: () => ({ width: 100 }),
-    } as unknown as CanvasRenderingContext2D);
+  const mock = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    measureText: () => ({ width: 100 }),
+  } as unknown as CanvasRenderingContext2D);
   try {
     const place = labelLayout({ width: 300, height: 180 }, null);
     const positions = [1, 3, 6, 9, 12, 16, 178].map((y) => place(295, y, "x").attrs);
@@ -37,4 +35,16 @@ it("staggered labels stay within a narrow pane", () => {
   } finally {
     mock.mockRestore();
   }
+});
+
+it("keeps the quote clear of the legend and price axis", () => {
+  const measure = (v: string) => v.length * 8;
+  for (const y of [0, 20, 53, 108, 300]) {
+    const tag = liveTag(323, y, "۱۲٬۳۴۵", measure)!;
+    expect(tag.left).toBeGreaterThanOrEqual(172);
+    expect(tag.left + measure(tag.text) + 10).toBeLessThanOrEqual(317);
+    expect(tag.top).toBeGreaterThanOrEqual(0);
+  }
+  expect(liveTag(225, 40, "۱۲۳", measure)?.text).toBe("۱۲۳");
+  expect(liveTag(185, 40, "۱۲۳", measure)).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { fibLabel, labelLayout, labelStyle } from "./overlay-labels";
+import { fibLabel, labelLayout, labelStyle, liveTag } from "./overlay-labels";
 import {
   advancedTools,
   isAdvanced,
@@ -578,8 +578,13 @@ function registerOnce() {
           ctx.setLineDash([]);
           ctx.textAlign = "left";
           ctx.direction = "ltr";
-          const label = `${formatNumber(live)} آخرین`;
-          paint(label, 4, y < 23 ? y + 4 : y - 23);
+          const tag = liveTag(
+            bounding.width,
+            y,
+            formatNumber(live),
+            (text) => ctx.measureText(text).width,
+          );
+          if (tag) paint(tag.text, tag.left, tag.top);
         }
       }
       ctx.restore();

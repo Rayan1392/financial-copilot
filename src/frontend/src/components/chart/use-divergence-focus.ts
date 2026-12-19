@@ -34,10 +34,15 @@ export function useDivergenceFocus(
     page: ChartBarsPage;
     data: import("@/lib/chart/triangles").TriangleData;
   }>();
+  const [rectangles, setRectangles] = useState<{
+    page: ChartBarsPage;
+    data: import("@/lib/chart/triangles").TriangleData;
+  }>();
   const current = state?.page === page ? state : undefined;
   useEffect(() => {
     setTriangles((x) => (x?.page === page ? x : undefined));
     setFlags((x) => (x?.page === page ? x : undefined));
+    setRectangles((x) => (x?.page === page ? x : undefined));
     setPattern((x) => (x?.page === page ? x : undefined));
     cache((x) => (x?.page === page ? x : undefined));
     setState((s) => (s?.page === page ? s : undefined));
@@ -55,6 +60,10 @@ export function useDivergenceFocus(
     flags: flags?.page === page ? flags?.data : undefined,
     storeFlags: (data: import("@/lib/chart/triangles").TriangleData) => {
       if (page) setFlags({ page, data });
+    },
+    rectangles: rectangles?.page === page ? rectangles?.data : undefined,
+    storeRectangles: (data: import("@/lib/chart/triangles").TriangleData) => {
+      if (page) setRectangles({ page, data });
     },
     patterns: snapshot?.page === page ? snapshot?.data : undefined,
     storePatterns: (data: import("@/lib/chart/patterns").PatternData) => {

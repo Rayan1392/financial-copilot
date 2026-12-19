@@ -1,6 +1,7 @@
 import type { PatternData, Point } from "./patterns";
 
 export const triangleNames = {
+  Rectangle: "مستطیل",
   Flag: "پرچم",
   Pennant: "پرچم سه‌گوش",
   Ascending: "مثلث صعودی",
@@ -9,6 +10,11 @@ export const triangleNames = {
 };
 export type TriangleKind = keyof typeof triangleNames;
 export const phaseNames = {
+  Inside: "داخل محدوده",
+  NearFloor: "نزدیک حمایت",
+  NearCeiling: "نزدیک مقاومت",
+  Above: "بالای سقف، تأییدنشده",
+  Below: "زیر کف، تأییدنشده",
   Forming: "در حال تشکیل",
   Near: "نزدیک شکست",
   Confirmed: "شکست تأییدشده",
@@ -19,6 +25,14 @@ export const phaseNames = {
   Invalidated: "باطل‌شده",
 };
 export type Triangle = {
+  range?: {
+    margin: number;
+    lastClose: number;
+    age: number;
+    laterTouches: (Point & { high: boolean })[];
+  } | null;
+  midpoint?: boolean;
+  relatedRanges?: Triangle[];
   id: string;
   kind: TriangleKind;
   pole?: { start: Point; retracement: number; consolidationVolumeRatio: number | null } | null;
@@ -77,4 +91,31 @@ export function visibleStructures(flags: boolean, triangles?: TriangleData, pole
       )
     : data.events.filter((t) => t.kind !== "Symmetrical" || !pennants.has(key(t)));
   return { ...data, events };
+}
+
+export const rangeStates = ["Inside", "NearFloor", "NearCeiling", "Above", "Below"] as const;
+export function rangeMetrics(t: Triangle) {
+  if (!t.range) return;
+  const floor = t.lower.start,
+    ceiling = t.upper.start,
+    width = ceiling - floor;
+  const price = t.range.lastClose;
+  const touches = [...t.contacts, ...t.range.laterTouches];
+  return {
+    floor,
+    ceiling,
+    width,
+    position: (100 * (price - floor)) / width,
+    toFloor: floor - price,
+    toCeiling: ceiling - price,
+    highs: touches.filter((c) => c.high).length,
+    lows: touches.filter((c) => !c.high).length,
+  };
+}
+export function rangeHistory(t: Triangle, triangles?: TriangleData, flags?: TriangleData) {
+  return [...(triangles?.events ?? []), ...(flags?.events ?? [])].filter(
+    (x) =>
+      x.contacts.length === t.contacts.length &&
+      x.contacts.every((c, i) => c.date === t.contacts[i].date),
+  );
 }

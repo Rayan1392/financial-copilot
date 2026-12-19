@@ -43,7 +43,8 @@ public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, 
         if (series == null) return new("InsufficientHistory");
         if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
             return new("MissingLast");
-        var result = flags ? FlagEngine.Scan(series, enabled, token) : TriangleEngine.Scan(series, enabled, token);
+        var result = enabled.Contains("Rectangle") ? RectangleEngine.Scan(series, token)
+            : flags ? FlagEngine.Scan(series, enabled, token) : TriangleEngine.Scan(series, enabled, token);
         if (result == null) return new("InsufficientHistory");
         await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
         return new(result.Events.Count == 0 ? "Empty" : "Ready", request.Version, result, request.PriceSource, request.Timeframe);

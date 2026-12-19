@@ -1,0 +1,3 @@
+## C4.1 offline evaluation
+
+Run `python divergence_score.py windows.json` on a frozen holdout. Supply a JSON array, one complete reviewed window per instrument/timeframe. Each row has instrument, timeframe, reviewed (true), scan (the frozen C4.1 response) and labels (independent confirmed events containing indicator, kind, first.date and second.date). Freeze labels before revealing predictions. Only include assessable events with three subsequent closed bars. Match exact anchors. Record excluded instruments and unavailable detectors separately. The five-bar raw close return starts at confirmation and excludes censored observations. It is not precision. Wilson intervals are descriptive because events may be correlated. Keep private datasets outside Git.

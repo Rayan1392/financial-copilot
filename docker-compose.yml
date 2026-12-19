@@ -239,6 +239,11 @@ services:
         TechnicalAnalysis__ScreenerEnabled: ${TECHNICAL_SCREENER_ENABLED:-false}
         # Feature 215 phase C1: the interactive chart «نمودار ساپیو» (Off | Admins | All); Off by default.
         TechnicalChart__AdvancedDrawingsEnabled: ${TECHNICAL_CHART_ADVANCED_DRAWINGS_ENABLED:-false}
+        TechnicalChart__Divergences__Enabled: ${TECHNICAL_CHART_DIVERGENCES_ENABLED:-false}
+        TechnicalChart__Divergences__RSI: ${TECHNICAL_CHART_DIVERGENCES_RSI:-false}
+        TechnicalChart__Divergences__MACD: ${TECHNICAL_CHART_DIVERGENCES_MACD:-false}
+        TechnicalChart__Divergences__Histogram: ${TECHNICAL_CHART_DIVERGENCES_HISTOGRAM:-false}
+        TechnicalChart__Divergences__MFI: ${TECHNICAL_CHART_DIVERGENCES_MFI:-false}
         TechnicalChart__LayoutsEnabled: ${TECHNICAL_CHART_LAYOUTS_ENABLED:-false}
         TechnicalChart__Audience: ${TECHNICAL_CHART_AUDIENCE:-Off}
         # Feature 204 phase 4: Market Filter Expressions in the chat screener («حجم بیش از دو برابر میانگین ۲۰ روزه»); off by default.

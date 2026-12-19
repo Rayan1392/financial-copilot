@@ -52,8 +52,10 @@ public sealed class ChartStructureAccess215Tests
         Assert.IsType<NotFoundResult>(await controller.Triangles(scan,access,null!,null!,default));
         Assert.IsType<NotFoundResult>(await controller.Flags(scan,access,null!,null!,default));
         Assert.IsType<NotFoundResult>(await controller.Rectangles(scan,access,null!,null!,default));
+        Assert.IsType<NotFoundResult>(await controller.Shoulders(scan,access,null!,null!,default));
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
         {
+            ["TechnicalChart:Patterns:HeadShoulders"]="true",
             ["TechnicalChart:Patterns:Rectangle"]="true",
             ["TechnicalChart:Patterns:Flag"]="true",
             ["TechnicalChart:Patterns:AscendingTriangle"]="true",
@@ -80,6 +82,12 @@ public sealed class ChartStructureAccess215Tests
         if (!Allowed(chart) || !Allowed(structure))
             Assert.IsType<NotFoundResult>(await gated.Rectangles(scan,access,null!,null!,default));
         else Assert.IsType<BadRequestResult>(await gated.Rectangles(scan with { Basis="Raw" },access,null!,null!,default));
+        var shoulder = Assert.IsType<OkObjectResult>(await gated.ShoulderStatus(access));
+        Assert.Equal(Allowed(chart) && Allowed(structure),
+            JsonSerializer.SerializeToElement(shoulder.Value).GetProperty("enabled").GetBoolean());
+        if (!Allowed(chart) || !Allowed(structure))
+            Assert.IsType<NotFoundResult>(await gated.Shoulders(scan,access,null!,null!,default));
+        else Assert.IsType<BadRequestResult>(await gated.Shoulders(scan with { Basis="Raw" },access,null!,null!,default));
         var pattern = Assert.IsType<OkObjectResult>(await gated.PatternStatus(access));
         Assert.Equal(Allowed(chart) && Allowed(structure),
             JsonSerializer.SerializeToElement(pattern.Value).GetProperty("enabled").GetBoolean());

@@ -146,12 +146,7 @@ public sealed class ChartsController(
         [FromServices] ChartStructureQuery query, CancellationToken ct)
     {
         var types = TriangleAccess();
-        if (types.Count == 0 || !await CanReadStructureAsync(access)) return NotFound();
-        if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
-            request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
-            request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
-            return BadRequest();
-        return new JsonResult(await query.TrianglesAsync(request, actor.Actor, types, HttpContext.TraceIdentifier, ct), ResponseJson);
+        return await ScanReversal(request, access, actor, query, types, ct);
     }
 
     private HashSet<string> FlagAccess() =>
@@ -204,6 +199,36 @@ public sealed class ChartsController(
         [FromServices] ChartStructureQuery query, CancellationToken ct)
     {
         var types = RectangleAccess();
+        return await ScanReversal(request, access, actor, query, types, ct);
+    }
+
+    private HashSet<string> ShoulderAccess() =>
+        new[] { "HeadShoulders", "InverseHeadShoulders" }
+            .Where(kind => configuration?.GetValue<bool>($"TechnicalChart:Patterns:{kind}") == true)
+            .ToHashSet(StringComparer.Ordinal);
+
+    [HttpGet("shoulders/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ShoulderStatus([FromServices] StructureAccess access)
+    {
+        var types = ShoulderAccess();
+        return Ok(new { enabled = types.Count > 0 && await CanReadStructureAsync(access), kinds = types,
+            credits = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("shoulders")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Shoulders([FromBody] DivergenceRequest request,
+        [FromServices] StructureAccess access, [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query, CancellationToken ct)
+    {
+        var types = ShoulderAccess();
+        return await ScanReversal(request, access, actor, query, types, ct);
+    }
+
+    private async Task<IActionResult> ScanReversal(DivergenceRequest request, StructureAccess access,
+        ICurrentActorContext actor, ChartStructureQuery query, HashSet<string> types, CancellationToken ct)
+    {
         if (types.Count == 0 || !await CanReadStructureAsync(access)) return NotFound();
         if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
             request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||

@@ -9,6 +9,8 @@ const num = (v: number) => v.toLocaleString("fa-IR", { maximumFractionDigits: 4 
 const tabs = { active: "تأییدشده", pending: "در حال تشکیل", history: "تاریخچه" };
 const errors: Record<string, string> = {
   Stale: "داده تغییر کرده است. نمودار را تازه کنید.",
+  MissingLast:
+    "آخرین معامله برای بخشی از سابقه موجود نیست. برای بررسی، قیمت پایانی را انتخاب کنید.",
   Insufficient: "اعتبار کافی نیست.",
   InsufficientHistory: "سابقهٔ معتبر کافی نیست.",
   Unavailable: "این نماد در دسترس نیست.",
@@ -53,6 +55,7 @@ export function PatternPanel({
           timeframe: page.timeframe,
           basis: "Adjusted",
           version: page.version,
+          priceSource: page.priceSource,
         },
       });
       if (!alive.current) return;

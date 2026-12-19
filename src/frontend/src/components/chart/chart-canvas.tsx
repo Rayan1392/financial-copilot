@@ -98,7 +98,10 @@ export function ChartCanvas({
   loadOlderRef.current = loadOlder;
 
   useEffect(() => {
+    if (!model) return;
     adapter?.load({
+      session: model,
+      priceSource: page.priceSource,
       symbol: page.instrument.symbol,
       timeframe,
       hasVolume: !page.instrument.isIndex,
@@ -106,7 +109,7 @@ export function ChartCanvas({
       hasMore: page.hasMore,
       loadOlder: (before) => loadOlderRef.current(before),
     });
-  }, [adapter, page, timeframe]);
+  }, [adapter, page, timeframe, model]);
 
   useEffect(() => {
     if (adapter && model) return adapter.bindDrawings(model, touch);

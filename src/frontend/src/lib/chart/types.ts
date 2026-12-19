@@ -1,5 +1,6 @@
 /** Feature 215 C1: the chart API's shapes (`ChartBarsPage` in `Application/FinancialData/Technical/Chart/ChartBars.cs`). */
 export type ChartTimeframe = "D" | "W" | "M";
+export type PriceSource = "Close" | "Last";
 export type ChartBasis = "adjusted" | "raw";
 
 export interface ChartInstrument {
@@ -19,6 +20,8 @@ export interface ChartBar {
   close: number;
   volume: number | null;
   flags: string[];
+  fallbackDates?: string[] | null;
+  closeFallback?: boolean;
 }
 
 export interface ChartLivePrice {
@@ -30,6 +33,8 @@ export interface ChartLivePrice {
 }
 
 export interface ChartBarsPage {
+  priceSource?: PriceSource;
+  lastUnavailable?: boolean;
   instrument: ChartInstrument;
   timeframe: "Daily" | "Weekly" | "Monthly";
   basis: "Adjusted" | "Raw";

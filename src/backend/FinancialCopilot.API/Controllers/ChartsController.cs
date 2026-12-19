@@ -40,6 +40,7 @@ public sealed class ChartsController(
         });
 
     /// <param name="tf">D (daily, default), W (Saturday–Wednesday weeks) or M (Shamsi months).</param>
+    /// <param name="priceSource">Close (default) or Last.</param>
     /// <param name="basis">adjusted (default) or raw.</param>
     /// <param name="before">yyyy-MM-dd: bars strictly before this date (older page).</param>
     [HttpGet("bars")]
@@ -51,6 +52,7 @@ public sealed class ChartsController(
         [FromQuery] string? basis,
         [FromQuery] DateOnly? before,
         [FromQuery] int? limit,
+        [FromQuery] string? priceSource,
         CancellationToken cancellationToken)
     {
         if (!await IsOpenAsync())
@@ -61,7 +63,9 @@ public sealed class ChartsController(
             return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "basis must be adjusted or raw");
 
         var started = Stopwatch.GetTimestamp();
-        var result = await query.GetAsync(new ChartBarsRequest(symbol, insCode, timeframe, priceBasis, before, limit), cancellationToken);
+        if (priceSource is not (null or "Close" or "Last")) return BadRequest();
+        var source = priceSource == "Last" ? PriceBasis.Last : PriceBasis.Close;
+        var result = await query.GetAsync(new ChartBarsRequest(symbol, insCode, timeframe, priceBasis, before, limit, source), cancellationToken);
         logger.LogInformation(
             "Chart bars {Symbol} {InsCode} {Timeframe} {Basis} before {Before}: {Status}, {Bars} bars in {ElapsedMs} ms",
             symbol, insCode, timeframe, priceBasis, before, result.Status, result.Page?.Bars.Count ?? 0,
@@ -79,7 +83,7 @@ public sealed class ChartsController(
 
         var page = result.Page!;
         // The live line changes during the session, so it is part of the tag; a page without it changes only with the series.
-        var etag = $"\"{page.Version}-{page.Bars.Count}-{page.Bars.FirstOrDefault()?.Date:yyyyMMdd}-{page.Live?.Price}-{page.Live?.AsOf.ToUnixTimeSeconds()}\"";
+        var etag = $"\"{page.Version}-{timeframe}-{page.Bars.Count}-{page.Bars.FirstOrDefault()?.Date:yyyyMMdd}-{page.Live?.Price}-{page.Live?.AsOf.ToUnixTimeSeconds()}\"";
         Response.Headers.CacheControl = "private, max-age=60";
         Response.Headers.ETag = etag;
         if (Request.Headers.IfNoneMatch.Contains(etag))
@@ -110,7 +114,7 @@ public sealed class ChartsController(
     {
         var detectors = Detectors();
         if (detectors.Count == 0 || !await CanReadStructureAsync(access)) return NotFound();
-        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+        if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
             request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
             request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
             return BadRequest();
@@ -138,7 +142,7 @@ public sealed class ChartsController(
     {
         var (tops, bottoms) = PatternAccess();
         if ((!tops && !bottoms) || !await CanReadStructureAsync(access)) return NotFound();
-        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+        if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
             request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
             request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
             return BadRequest();
@@ -163,7 +167,7 @@ public sealed class ChartsController(
         CancellationToken cancellationToken)
     {
         if (!await CanReadStructureAsync(access)) return NotFound();
-        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+        if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
             request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit))
             return BadRequest();
         var result = await query.OpenAsync(request, actor.Actor, HttpContext.TraceIdentifier, cancellationToken);

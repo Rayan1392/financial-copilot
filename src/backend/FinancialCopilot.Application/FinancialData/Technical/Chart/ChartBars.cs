@@ -55,7 +55,8 @@ public sealed record ChartBarsRequest(
     TechnicalTimeframe Timeframe,
     ChartPriceBasis Basis,
     DateOnly? Before,
-    int? Limit);
+    int? Limit,
+    PriceBasis PriceSource = PriceBasis.Close);
 
 public sealed record ChartInstrument(long InsCode, string Symbol, string Name, bool IsIndex)
 {
@@ -75,7 +76,9 @@ public sealed record ChartBar(
     double Low,
     double Close,
     double? Volume,
-    IReadOnlyList<string> Flags);
+    IReadOnlyList<string> Flags,
+    IReadOnlyList<string>? FallbackDates = null,
+    bool CloseFallback = false);
 
 /// <summary>
 /// Today's price from the live quote. It has no open/high/low, so it is drawn as a price line, not as a candle
@@ -91,7 +94,9 @@ public sealed record ChartBarsPage(
     bool HasMore,
     DateOnly NewestDate,
     string Version,
-    ChartLivePrice? Live);
+    ChartLivePrice? Live,
+    PriceBasis PriceSource = PriceBasis.Close,
+    bool LastUnavailable = false);
 
 public enum ChartBarsStatus
 {
@@ -152,12 +157,12 @@ public sealed class ChartBarsQuery(
     /// <summary>Pure paging and grouping; public for tests.</summary>
     public static ChartBarsPage Page(TechnicalInstrumentRef instrument, TechnicalInput input, ChartBarsRequest request, int defaultLimit)
     {
-        var series = Series(input.Bars, request.Basis, !instrument.IsIndex);
-        series = request.Timeframe switch
+        var daily = Series(input.Bars, request.Basis, !instrument.IsIndex, request.PriceSource);
+        var series = request.Timeframe switch
         {
-            TechnicalTimeframe.Weekly => series.ToWeekly(),
-            TechnicalTimeframe.Monthly => series.ToMonthly(),
-            _ => series
+            TechnicalTimeframe.Weekly => daily.ToWeekly(),
+            TechnicalTimeframe.Monthly => daily.ToMonthly(),
+            _ => daily
         };
 
         var end = series.Count;
@@ -171,19 +176,42 @@ public sealed class ChartBarsQuery(
         var limit = request.Limit ?? defaultLimit;
         var start = Math.Max(0, end - limit);
         var bars = new List<ChartBar>(end - start);
-        for (var index = start; index < end; index++)
-            bars.Add(Bar(series, index, !instrument.IsIndex));
+        // Period flags are unions. Keep the actual missing sessions separate from the final close.
+        var cursor = 0;
+        var missing = 0;
+        for (var index = 0; index < end; index++)
+        {
+            List<string>? gaps = null;
+            var fallback = false;
+            if (request.PriceSource == PriceBasis.Last)
+            {
+                while (cursor < daily.Count && daily.Dates[cursor] <= series.Dates[index])
+                {
+                    var item = input.Bars[cursor];
+                    fallback = (request.Basis == ChartPriceBasis.Raw ? item.Raw.Last : item.Last) is not > 0;
+                    if (fallback)
+                    {
+                        missing++;
+                        if (index >= start) (gaps ??= []).Add(ShamsiDate(daily.Dates[cursor]));
+                    }
+                    cursor++;
+                }
+            }
+            if (index >= start)
+                bars.Add(Bar(series, index, !instrument.IsIndex) with { FallbackDates = gaps, CloseFallback = fallback });
+        }
 
         var reference = new ChartInstrument(instrument.InsCode, instrument.Symbol, instrument.Name, instrument.IsIndex);
         return new ChartBarsPage(reference, request.Timeframe, request.Basis, bars, start > 0, series.Dates[^1],
-            Version(input, request.Basis), null);
+            Version(input, request.Basis, request.PriceSource), null, request.PriceSource,
+            end == series.Count && missing == daily.Count);
     }
 
     /// <summary>The daily series on the chart's basis. Raw keeps the exchange's prices (no factor, no history rescale).</summary>
-    public static TechnicalSeries Series(IReadOnlyList<AdjustedDailyBar> bars, ChartPriceBasis basis, bool hasVolume)
+    public static TechnicalSeries Series(IReadOnlyList<AdjustedDailyBar> bars, ChartPriceBasis basis, bool hasVolume, PriceBasis source = PriceBasis.Close)
     {
         if (basis == ChartPriceBasis.Adjusted)
-            return TechnicalSeries.Daily(bars, PriceBasis.Close, hasVolume);
+            return TechnicalSeries.Daily(bars, source, hasVolume);
         var raw = bars.Select(bar => bar with
         {
             Factor = 1m,
@@ -195,19 +223,29 @@ public sealed class ChartBarsQuery(
             VolumeFactor = 1m,
             Volume = bar.Raw.Volume
         }).ToList();
-        return TechnicalSeries.Daily(raw, PriceBasis.Close, hasVolume);
+        return TechnicalSeries.Daily(raw, source, hasVolume);
     }
 
     /// <summary>
     /// Changes when the stored series changes (new day, new adjustment generation, history join), so the browser's
     /// cached pages are dropped. Not a security token.
     /// </summary>
-    public static string Version(TechnicalInput input, ChartPriceBasis basis)
+    public static string Version(TechnicalInput input, ChartPriceBasis basis, PriceBasis source = PriceBasis.Close)
     {
         var first = input.Bars[0];
         var last = input.Bars[^1];
         var text = string.Create(CultureInfo.InvariantCulture,
             $"{input.InsCode}|{basis}|{TechnicalSnapshotBuilder.DataVersion(input)}|{input.Bars.Count}|{first.TradingDate:yyyyMMdd}|{first.Factor}|{last.TradingDate:yyyyMMdd}|{last.Close}|{string.Join(',', input.Joined.Select(join => join.OldInsCode))}");
+        if (source == PriceBasis.Last)
+        {
+            var revision = new StringBuilder(text).Append("|Last");
+            foreach (var bar in input.Bars)
+            {
+                var value = basis == ChartPriceBasis.Raw ? bar.Raw.Last : bar.Last;
+                revision.Append('|').Append(value?.ToString(CultureInfo.InvariantCulture) ?? "-");
+            }
+            text = revision.ToString();
+        }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
     }
 

@@ -354,6 +354,63 @@ function registerOnce() {
     calc: (bars, indicator) =>
       bars.map((bar) => ({ value: indicator.extendData?.[bar.timestamp] })),
   });
+  registerOverlay({
+    name: "sapioDoublePattern",
+    totalStep: 6,
+    needDefaultPointFigure: false,
+    createPointFigures({ coordinates, overlay, bounding }) {
+      if (coordinates.length < 5) return [];
+      const [a, n, b, end, stop] = coordinates;
+      const pattern = overlay.extendData as import("./patterns").Pattern;
+      const color = pattern.kind === "Top" ? "#dc2626" : "#059669";
+      const figures: OverlayFigure[] = [];
+      function segment(
+        start: { x: number; y: number },
+        finish: { x: number; y: number },
+        ink: string,
+        dash = false,
+      ) {
+        figures.push({
+          type: "line",
+          attrs: { coordinates: [start, finish] },
+          styles: { color: ink, size: 2, style: dash ? "dashed" : "solid" },
+        });
+      }
+      function label(x: number, y: number, text: string, ink: string) {
+        figures.push({
+          type: "text",
+          attrs: {
+            x: Math.min(Math.max(2, x), bounding.width - 98),
+            y: Math.min(bounding.height - 3, Math.max(14, y)),
+            text,
+            baseline: "bottom",
+          },
+          styles: { color: ink, size: 12, weight: "bold" },
+        });
+      }
+      segment(a, n, color);
+      segment(n, b, color);
+      segment({ x: a.x, y: n.y }, { x: end.x, y: n.y }, "#548bea", true);
+      const sy = Math.min(bounding.height - 2, Math.max(2, stop.y));
+      if (stop.y === sy) segment({ x: a.x, y: sy }, { x: end.x, y: sy }, "#e18a21", true);
+      label(a.x, n.y - 3, "گردن " + pattern.neck.price.toLocaleString("fa-IR"), "#548bea");
+      label(
+        a.x,
+        sy - 3,
+        (sy === stop.y ? "" : stop.y < 0 ? "↑ " : "↓ ") +
+          "ابطال " +
+          pattern.invalidation.toLocaleString("fa-IR"),
+        "#e18a21",
+      );
+      for (const p of [a, n, b])
+        figures.push({ type: "circle", attrs: { ...p, r: 4 }, styles: { style: "fill", color } });
+      if (pattern.breakout) {
+        figures.push({ type: "circle", attrs: { ...end, r: 6 }, styles: { style: "fill", color } });
+        label(end.x + 6, end.y + (pattern.kind === "Top" ? 19 : -6), "تأیید", color);
+      }
+      return figures;
+    },
+  });
   registerLocale("fa", {
     time: "زمان: ",
     open: "باز: ",
@@ -1007,12 +1064,17 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       pushBar?.(kline);
       redraw?.();
     },
-    focusDivergence({ event, result }, details, failed) {
+    focusDivergence(focus, details, failed) {
       const initial = source;
-      const data = result.data;
-      const values = data?.values[event.indicator];
+      const pattern = "pattern" in focus ? focus.pattern : undefined;
+      const event = "event" in focus ? focus.event : undefined;
+      const data = "pattern" in focus ? focus.data : focus.result.data;
+      const result = "pattern" in focus ? focus.data : focus.result;
+      const values =
+        "event" in focus ? focus.result.data?.values[focus.event.indicator] : undefined;
+      let drawn = false;
       const paneId = "sapio_divergence_pane";
-      const groupId = "sapio_divergence";
+      const groupId = pattern ? "sapio_pattern" : "sapio_divergence";
       const original = chart.getBarSpace().bar;
       const bars = chart.getDataList();
       const offset = chart.getVisibleRange().realTo - bars.length;
@@ -1021,15 +1083,19 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         stopped = false,
         indicator: string | null = null;
       let requested: number | undefined;
-      const start = timestampOf(event.first.date),
-        end = timestampOf(event.second.date);
+      const firstDate = "pattern" in focus ? focus.pattern.first.date : focus.event.first.date;
+      const start = timestampOf(firstDate);
+      const endDate = pattern
+        ? (pattern.breakout?.date ?? pattern.changes.at(-1)?.date ?? pattern.available)
+        : event!.second.date;
+      const end = timestampOf(endDate);
       const schedule = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(show);
       };
       function show() {
         if (stopped || source !== initial) return;
-        if (!data || !values) return failed();
+        if (!data || (!pattern && !values)) return failed();
         const list = chart.getDataList();
         const oldest = list[0]?.timestamp;
         if (oldest == null) return failed();
@@ -1044,9 +1110,8 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         const left = list.findIndex((b) => b.timestamp === start),
           right = list.findIndex((b) => b.timestamp === end);
         if (left < 0 || right <= left) return failed();
-        const first = data.dates.indexOf(event.first.date);
-        if (first < 0 || data.dates.indexOf(event.second.date) - first !== right - left)
-          return failed();
+        const first = data.dates.indexOf(firstDate);
+        if (first < 0 || data.dates.indexOf(endDate) - first !== right - left) return failed();
         for (let i = left; i <= right; i++) {
           const j = first + i - left;
           if (
@@ -1057,7 +1122,29 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
           )
             return failed();
         }
-        if (!indicator) {
+        if (pattern && !drawn) {
+          const coords = [
+            pattern.first,
+            pattern.neck,
+            pattern.second,
+            pattern.breakout ?? { date: endDate, price: pattern.neck.price },
+            { date: endDate, price: pattern.invalidation },
+          ];
+          if (coords.some((p) => !byTimestamp.has(timestampOf(p.date)))) return failed();
+          const id = chart.createOverlay({
+            name: "sapioDoublePattern",
+            paneId: CANDLE_PANE,
+            groupId,
+            lock: true,
+            extendData: pattern,
+            points: coords.map((p) => ({ timestamp: timestampOf(p.date), value: p.price })),
+            onClick: () => details(),
+            onRightClick: (e) => e.preventDefault?.(),
+          });
+          if (!id) return failed();
+          drawn = true;
+        }
+        if (event && values && !indicator) {
           const series: Record<number, number> = {};
           values.forEach((v, i) => {
             if (v != null) series[timestampOf(data.dates[i])] = v;

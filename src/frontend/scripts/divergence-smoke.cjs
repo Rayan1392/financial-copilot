@@ -8,6 +8,7 @@ const esbuild = require("esbuild"),
       contents: `
 import {createRoot} from "react-dom/client";
 import {DivergencePanel} from "./src/components/chart/divergence-panel";
+import {PatternPanel} from "./src/components/chart/pattern-panel";
 import {ChartCanvas} from "./src/components/chart/chart-canvas";
 import {useDivergenceFocus} from "./src/components/chart/use-divergence-focus";
 const bars=Array.from({length:15},(_,i)=>({date:new Date(Date.UTC(2026,1,i+1)).toISOString().slice(0,10),shamsiDate:"1404/11/01",open:100-i,high:101-i,low:99-i,close:100-i,volume:300,flags:[]}))
@@ -15,7 +16,7 @@ const page={basis:"Adjusted",instrument:{symbol:"فولاد"},timeframe:"Daily",
 const sessions=new Map(),indicators=[]
 function Main(){
  const viewer=useDivergenceFocus(page,indicators,5)
- return <><DivergencePanel page={page} viewer={viewer}/><ChartCanvas drawingSessions={sessions} touch={innerWidth<500} page={page} timeframe="D" loadOlder={async()=>({bars:[],hasMore:false})} indicators={indicators} latestBar={null} livePrice={null} showLimits={false} layers={[]} className="fixture" focus={viewer.focus} onExitFocus={viewer.close}/></>
+ return <><DivergencePanel page={page} viewer={viewer}/><PatternPanel page={page} viewer={viewer}/><ChartCanvas drawingSessions={sessions} touch={innerWidth<500} page={page} timeframe="D" loadOlder={async()=>({bars:[],hasMore:false})} indicators={indicators} latestBar={null} livePrice={null} showLimits={false} layers={[]} className="fixture" focus={viewer.focus} onExitFocus={viewer.close}/></>
 }
 createRoot(document.querySelector("#root")).render(<Main/>)
 `,
@@ -35,6 +36,15 @@ createRoot(document.querySelector("#root")).render(<Main/>)
           build.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
             contents: `
 window.scans=0
+window.patternScans=0
+export async function getPatternStatus(){return {enabled:true,credits:1}}
+export async function scanPatterns(){
+ window.patternScans++
+ const dates=Array.from({length:15},(_,i)=>new Date(Date.UTC(2026,1,i+1)).toISOString().slice(0,10))
+ const close=dates.map((_,i)=>100-i)
+ const point=i=>({date:dates[i],price:close[i]})
+ return {version:"1234567890abcdef",status:"Ready",data:{dates,asOf:dates[14],high:close.map(x=>x+1),low:close.map(x=>x-1),close,events:[{kind:"Top",id:"t",first:point(0),neck:point(6),second:point(10),invalidation:103,available:dates[13],breakout:point(14),state:"Confirmed",changes:[{date:dates[14],state:"Confirmed"}]}]}}
+}
 export async function getChartStatus(){return {enabled:true,advancedDrawings:false}}
 export async function getDivergenceStatus(){return {enabled:true,credits:1}}
 export async function scanDivergences(){
@@ -86,6 +96,17 @@ return {version:"1234567890abcdef",open:close,high:close.map(x=>x+1),low:close.m
       await click(filter);
       await row.waitFor();
       assert.equal(await page.evaluate(() => window.scans), 1);
+      assert.equal(await page.evaluate(() => window.patternScans), 0);
+      await click(page.getByRole("button", { name: "بررسی سقف و کف دوقلو" }));
+      await click(page.getByRole("button", { name: /^سقف دوقلو/ }));
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('[role="alert"]').count(), 0);
+      await click(page.getByRole("button", { name: /جزئیات/ }));
+      assert.equal(await page.locator("dialog[open] tbody tr").count(), 4);
+      await click(page.locator("dialog button").first());
+      await click(page.getByRole("button", { name: "بازگشت به نمودار" }));
+      await click(page.getByRole("button", { name: "تاریخچه", exact: true }));
+      assert.equal(await page.evaluate(() => window.patternScans), 1);
       assert.deepEqual(errors, []);
       console.log("PASS", width);
       await page.close();

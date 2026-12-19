@@ -1,6 +1,6 @@
 # Feature 215 C4.2 — Double tops and bottoms
 
-Gate A approved by Kamran on 2026-12-19 against 6521cd6d. C4.1 validation remains open. Gate B and rollout pending.
+Gate A approved by Kamran on 2026-12-19 against 6521cd6d. C4.1 validation remains open. Gate B approved by Kamran on 2026-12-19 against 7892e4f9. Rollout pending.
 
 ## Outcome
 

@@ -34,7 +34,7 @@ export interface ChartAdapter {
   upsertBar(bar: ChartBar): void;
   /** Refresh the marker layer without resetting the viewport. */
   focusDivergence(
-    focus: import("./divergences").ChartFocus,
+    focus: import("./divergences").ChartFocus | import("./patterns").PatternFocus,
     details: () => void,
     failed: () => void,
   ): () => void;

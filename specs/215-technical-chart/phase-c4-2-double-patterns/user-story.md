@@ -64,4 +64,4 @@ Bound candidate search to 120 bars. Support cancellation. Keep chart library imp
 - AC10 Validate each pattern and timeframe on an independent labelled holdout. Public exposure requires owner precision review.
 
 ## Assumptions
-Gate A approved on 2026-12-19. Gate B pending. Analyst-labelled data availability unverified.
+Gate A approved on 2026-12-19. Gate B approved 2026-12-19. Analyst-labelled data availability unverified.

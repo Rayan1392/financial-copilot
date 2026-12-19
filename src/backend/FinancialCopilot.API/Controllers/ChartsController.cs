@@ -117,6 +117,34 @@ public sealed class ChartsController(
         return new JsonResult(await query.ScanAsync(request, actor.Actor, detectors, HttpContext.TraceIdentifier, ct), ResponseJson);
     }
 
+    private (bool Tops, bool Bottoms) PatternAccess() =>
+        (configuration?.GetValue<bool>("TechnicalChart:Patterns:DoubleTop") == true,
+         configuration?.GetValue<bool>("TechnicalChart:Patterns:DoubleBottom") == true);
+
+    [HttpGet("patterns/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PatternStatus([FromServices] StructureAccess access)
+    {
+        var (tops, bottoms) = PatternAccess();
+        return Ok(new { enabled = (tops || bottoms) && await CanReadStructureAsync(access),
+            credits = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("patterns")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Patterns([FromBody] DivergenceRequest request,
+        [FromServices] StructureAccess access, [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query, CancellationToken ct)
+    {
+        var (tops, bottoms) = PatternAccess();
+        if ((!tops && !bottoms) || !await CanReadStructureAsync(access)) return NotFound();
+        if (string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+            request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
+            request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
+            return BadRequest();
+        return new JsonResult(await query.PatternsAsync(request, actor.Actor, tops, bottoms, HttpContext.TraceIdentifier, ct), ResponseJson);
+    }
+
     [HttpGet("structure/status")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> StructureStatus([FromServices] StructureAccess access)

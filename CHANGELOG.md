@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-19
+
+نمودار ساپیو با اندیکاتورها، ابزارهای ترسیم، ذخیرهٔ تحلیل‌ها و واگرایی‌ها می‌آید و دستیار راهنما در اتصال کند پایدارتر شده است.
+
 ### Added
 
 - در صورت فعال بودن واگرایی‌ها، می‌توانید روی نمودار تعدیل‌شده اختلاف حرکت قیمت با RSI، خط و هیستوگرام MACD و MFI را بررسی کنید. تاریخ تأیید و سطح ابطال هر مورد در نمای جزئیات نمایش داده می‌شود. اسکن موفق حتی با نتیجهٔ خالی مشمول سقف مشترک یک اعتبار روزانه برای هر نماد است.
@@ -1733,7 +1737,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.8.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.9.0...develop
+[2.9.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.5.0...v2.6.0

@@ -11,7 +11,7 @@ public sealed record TriangleEvent(string Id, string Kind, Swing[] Contacts, Dat
     TriangleLine Upper, TriangleLine Lower, double ApexOffset, DateOnly End, string State,
     PatternPoint? Breakout, string? Direction, double? Boundary, double? Target, double? Invalidation,
     double? VolumeRatio, DateOnly? Retest, IReadOnlyList<PatternChange> Changes, PoleEvidence? Pole = null, RangeEvidence? Range = null,
-    ShoulderEvidence? Shoulders = null);
+    ShoulderEvidence? Shoulders = null, WedgeEvidence? Wedge = null);
 public sealed record TriangleScan(string Algorithm, DateOnly AsOf, IReadOnlyList<TriangleEvent> Events,
     IReadOnlyList<DateOnly> Dates, double[] High, double[] Low, double[] Close);
 
@@ -29,7 +29,11 @@ public static class TriangleEngine
     }
 
     public static TriangleScan Evaluate(TechnicalSeries s, IReadOnlyList<Swing> swings,
-        IReadOnlySet<string> enabled, CancellationToken token = default)
+        IReadOnlySet<string> enabled, CancellationToken token = default) =>
+        EvaluateConvergence(s, swings, enabled, token, wedges: false);
+
+    internal static TriangleScan EvaluateConvergence(TechnicalSeries s, IReadOnlyList<Swing> swings,
+        IReadOnlySet<string> enabled, CancellationToken token, bool wedges)
     {
         var atr = Ta.Rma(Ta.TrueRange(s.High, s.Low, s.Close), 14);
         var events = new List<TriangleEvent>();
@@ -57,23 +61,23 @@ public static class TriangleEngine
                     if (alternating.Count > 0 && alternating[^1].High == recent[k].High) continue;
                     alternating.Add(recent[k]);
                     if (alternating.Count < 5 || point.Index - recent[k].Index < 10) continue;
-                    var fit = Match(s, atr, alternating.AsEnumerable().Reverse().ToArray(), i);
+                    var fit = Match(s, atr, alternating.AsEnumerable().Reverse().ToArray(), i, wedges);
                     if (fit == null || !enabled.Contains(fit.Kind)) continue;
                     if (best == null || fit.Points.Length > best.Points.Length ||
                         (fit.Points.Length == best.Points.Length && fit.Error < best.Error)) best = fit;
                 }
                 if (best == null) continue;
                 var id = best.Kind + "-" + string.Join("-", best.Points.Select(x => x.Date.DayNumber));
-                if (seen.Add(id)) events.Add(Track(s, atr, best, i, id));
+                if (seen.Add(id)) events.Add(Track(s, atr, best, i, id, wedges));
             }
         }
-        return new(Version, s.Dates[^1], events, s.Dates, s.High, s.Low, s.Close);
+        return new(wedges ? WedgeEngine.Version : Version, s.Dates[^1], events, s.Dates, s.High, s.Low, s.Close);
     }
 
     private static bool Valid(TechnicalSeries s, int i) => StructureEngine.Usable(s, i) &&
         s.Low[i] > 0 && s.Close[i] > 0 && s.High[i] >= s.Low[i];
 
-    private static Fit? Match(TechnicalSeries s, IReadOnlyList<double?> atr, Swing[] pts, int known)
+    private static Fit? Match(TechnicalSeries s, IReadOnlyList<double?> atr, Swing[] pts, int known, bool wedges)
     {
         var origin = pts[0].Index;
         var span = pts[^1].Index - origin;
@@ -92,7 +96,7 @@ public static class TriangleEngine
         var apex = height / contraction;
         if (apex <= known - origin) return null;
         var flat = atr[known]!.Value / 2 / span;
-        var kind = (u.Slope, l.Slope) switch
+        var kind = wedges ? WedgeEngine.Classify(u, l, flat, apex) : (u.Slope, l.Slope) switch
         {
             var (a,b) when Math.Abs(a) <= flat && b > flat => "Ascending",
             var (a,b) when a < -flat && Math.Abs(b) <= flat => "Descending",
@@ -117,7 +121,7 @@ public static class TriangleEngine
         return new(kind, pts, u, l, apex, error);
     }
 
-    private static TriangleEvent Track(TechnicalSeries s, IReadOnlyList<double?> atr, Fit f, int known, string id)
+    private static TriangleEvent Track(TechnicalSeries s, IReadOnlyList<double?> atr, Fit f, int known, string id, bool wedges)
     {
         var changes = new List<PatternChange>();
         var origin = f.Points[0].Index;
@@ -138,7 +142,7 @@ public static class TriangleEngine
                 var offset = j - origin;
                 var u = f.Upper.At(offset);
                 var l = f.Lower.At(offset);
-                margin = atr[j]!.Value / 2;
+                margin = atr[wedges ? known : j]!.Value / 2;
                 if (offset >= f.Apex || j - known >= 60) state = "Expired";
                 else if (price > u + margin || price < l - margin)
                 {
@@ -154,9 +158,9 @@ public static class TriangleEngine
                     }
                     state = "Confirmed";
                 }
-                else state = price >= l && price <= u && Math.Min(u-price, price-l) <= margin ? "Near" : "Forming";
+                else state = (wedges || (price >= l && price <= u)) && Math.Min(u-price, price-l) <= margin ? "Near" : "Forming";
             }
-            else if (sign * (price-level) < -margin) state = "Invalidated";
+            else if (wedges ? sign * price < sign * level - margin : sign * (price-level) < -margin) state = "Invalidated";
             else if (target is double t && sign * (price-t) >= 0) state = "Target";
             else if (j-breakout >= 20) state = "Expired";
             else if (retest == null && s.Low[j] <= level + margin && s.High[j] >= level - margin && sign * (price-level) > 0)
@@ -171,6 +175,8 @@ public static class TriangleEngine
         return new(id, f.Kind, f.Points, s.Dates[known], f.Upper, f.Lower, f.Apex, s.Dates[end], state,
             breakout < 0 ? null : new(s.Dates[breakout], (decimal)s.Close[breakout]),
             sign == 0 ? null : sign > 0 ? "Up" : "Down", sign == 0 ? null : level, target,
-            sign == 0 ? null : level - sign * margin, ratio, retest, changes);
+            sign == 0 ? null : level - sign * margin, ratio, retest, changes,
+            Wedge: wedges ? new WedgeEvidence(margin, (f.Points[^1].Index - origin) / f.Apex,
+                (breakout >= 0 ? breakout : state is "Interrupted" or "Expired" ? end-1 : end) - origin) : null);
     }
 }

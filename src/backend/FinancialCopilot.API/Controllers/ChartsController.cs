@@ -226,6 +226,30 @@ public sealed class ChartsController(
         return await ScanReversal(request, access, actor, query, types, ct);
     }
 
+    private HashSet<string> WedgeAccess() =>
+        new[] { "RisingWedge", "FallingWedge" }
+            .Where(kind => configuration?.GetValue<bool>($"TechnicalChart:Patterns:{kind}") == true)
+            .ToHashSet(StringComparer.Ordinal);
+
+    [HttpGet("wedges/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> WedgeStatus([FromServices] StructureAccess access)
+    {
+        var types = WedgeAccess();
+        return Ok(new { enabled = types.Count > 0 && await CanReadStructureAsync(access), kinds = types,
+            credits = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("wedges")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Wedges([FromBody] DivergenceRequest request,
+        [FromServices] StructureAccess access, [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query, CancellationToken ct)
+    {
+        var types = WedgeAccess();
+        return await ScanReversal(request, access, actor, query, types, ct);
+    }
+
     private async Task<IActionResult> ScanReversal(DivergenceRequest request, StructureAccess access,
         ICurrentActorContext actor, ChartStructureQuery query, HashSet<string> types, CancellationToken ct)
     {

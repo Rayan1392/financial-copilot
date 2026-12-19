@@ -1,6 +1,8 @@
 import type { PatternData, Point } from "./patterns";
 
 export const triangleNames = {
+  RisingWedge: "کنج صعودی",
+  FallingWedge: "کنج نزولی",
   HeadShoulders: "سر و شانه",
   InverseHeadShoulders: "سر و شانه معکوس",
   Rectangle: "مستطیل",
@@ -35,6 +37,7 @@ export type Triangle = {
   } | null;
   midpoint?: boolean;
   relatedRanges?: Triangle[];
+  wedge?: { margin: number; contraction: number; evaluatedOffset: number } | null;
   shoulders?: { height: number; margin: number; trigger: number | null } | null;
   id: string;
   kind: TriangleKind;
@@ -136,4 +139,18 @@ export function shoulderPath(t: Triangle, dates: string[]) {
     previous = index;
   }
   return t.contacts.map((point, i) => ({ ...point, label: shoulderLabels[i] }));
+}
+
+export function wedgeLevels(t: Triangle) {
+  if (!t.wedge) return;
+  const { margin, evaluatedOffset } = t.wedge;
+  const upper = t.upper.start + t.upper.slope * evaluatedOffset;
+  const lower = t.lower.start + t.lower.slope * evaluatedOffset;
+  const active = t.state === "Forming" || t.state === "Near";
+  return {
+    upper,
+    lower,
+    above: active ? upper + margin : null,
+    below: active ? lower - margin : null,
+  };
 }

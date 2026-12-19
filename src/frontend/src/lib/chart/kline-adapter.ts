@@ -1,4 +1,10 @@
-import { shoulderLabels, shoulderPath, trianglePoints, type Triangle } from "./triangles";
+import {
+  shoulderLabels,
+  shoulderPath,
+  trianglePoints,
+  wedgeLevels,
+  type Triangle,
+} from "./triangles";
 import { fibLabel, labelLayout, labelStyle, liveTag } from "./overlay-labels";
 import {
   advancedTools,
@@ -397,6 +403,17 @@ function registerOnce() {
             "تشخیص " + new Date(t.available).toLocaleDateString("fa-IR", { timeZone: "UTC" }),
           ),
         );
+      }
+      const levels = wedgeLevels(t);
+      if (levels?.above != null && levels.below != null) {
+        for (const [price, title] of [
+          [levels.above, "آستانهٔ بالا"],
+          [levels.below, "آستانهٔ پایین"],
+        ] as const) {
+          const y = yAxis.convertToPixel(price);
+          if (y >= 0 && y < bounding.height)
+            figures.push(label(b.x, y, title + " " + price.toLocaleString("fa-IR")));
+        }
       }
       const apex = a.x + t.apexOffset * step;
       const peak = {

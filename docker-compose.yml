@@ -240,6 +240,8 @@ services:
         # Feature 215 phase C1: the interactive chart «نمودار ساپیو» (Off | Admins | All); Off by default.
         TechnicalChart__AdvancedDrawingsEnabled: ${TECHNICAL_CHART_ADVANCED_DRAWINGS_ENABLED:-false}
         TechnicalChart__Patterns__DoubleTop: ${TECHNICAL_CHART_DOUBLE_TOP_ENABLED:-false}
+        TechnicalChart__Patterns__RisingWedge: ${TECHNICAL_CHART_RISING_WEDGE_ENABLED:-false}
+        TechnicalChart__Patterns__FallingWedge: ${TECHNICAL_CHART_FALLING_WEDGE_ENABLED:-false}
         TechnicalChart__Patterns__HeadShoulders: ${TECHNICAL_CHART_HEAD_SHOULDERS_ENABLED:-false}
         TechnicalChart__Patterns__InverseHeadShoulders: ${TECHNICAL_CHART_INVERSE_HEAD_SHOULDERS_ENABLED:-false}
         TechnicalChart__Patterns__Rectangle: ${TECHNICAL_CHART_RECTANGLE_ENABLED:-false}

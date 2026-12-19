@@ -18,14 +18,21 @@ export function useDivergenceFocus(
   }>();
   const [pattern, setPattern] = useState<{
     page: ChartBarsPage;
-    focus: import("@/lib/chart/patterns").PatternFocus;
+    focus:
+      | import("@/lib/chart/patterns").PatternFocus
+      | import("@/lib/chart/triangles").TriangleFocus;
   }>();
   const [snapshot, cache] = useState<{
     page: ChartBarsPage;
     data: import("@/lib/chart/patterns").PatternData;
   }>();
+  const [triangles, setTriangles] = useState<{
+    page: ChartBarsPage;
+    data: import("@/lib/chart/triangles").TriangleData;
+  }>();
   const current = state?.page === page ? state : undefined;
   useEffect(() => {
+    setTriangles((x) => (x?.page === page ? x : undefined));
     setPattern((x) => (x?.page === page ? x : undefined));
     cache((x) => (x?.page === page ? x : undefined));
     setState((s) => (s?.page === page ? s : undefined));
@@ -36,11 +43,19 @@ export function useDivergenceFocus(
   const available = focus && (!full || panes.some((p) => p.uid === focus.swap)) ? focus : undefined;
   return {
     focus: pattern?.page === page ? pattern?.focus : available,
+    triangles: triangles?.page === page ? triangles?.data : undefined,
+    storeTriangles: (data: import("@/lib/chart/triangles").TriangleData) => {
+      if (page) setTriangles({ page, data });
+    },
     patterns: snapshot?.page === page ? snapshot?.data : undefined,
     storePatterns: (data: import("@/lib/chart/patterns").PatternData) => {
       if (page) cache({ page, data });
     },
-    showPattern: (value: import("@/lib/chart/patterns").PatternFocus) => {
+    showPattern: (
+      value:
+        | import("@/lib/chart/patterns").PatternFocus
+        | import("@/lib/chart/triangles").TriangleFocus,
+    ) => {
       if (page) {
         setState((s) => s && { ...s, focus: undefined });
         setPattern({ page, focus: value });

@@ -1,3 +1,4 @@
+import { trianglePoints, type Triangle } from "./triangles";
 import { fibLabel, labelLayout, labelStyle, liveTag } from "./overlay-labels";
 import {
   advancedTools,
@@ -345,6 +346,104 @@ function registerOnce() {
     ],
     calc: (bars, indicator) =>
       bars.map((bar) => ({ value: indicator.extendData?.[bar.timestamp] })),
+  });
+  registerOverlay({
+    name: "sapioTriangle",
+    totalStep: 5,
+    needDefaultPointFigure: false,
+    createPointFigures({ coordinates, overlay, bounding, chart, yAxis }) {
+      if (coordinates.length < 4 || !yAxis) return [];
+      const t = overlay.extendData as Triangle;
+      const [a, b, c, d] = coordinates;
+      const bars = chart.getDataList();
+      const left = bars.findIndex((x) => x.timestamp === timestampOf(t.contacts[0].date));
+      const right = bars.findIndex((x) => x.timestamp === timestampOf(t.end));
+      if (left < 0 || right <= left) return [];
+      const step = (b.x - a.x) / Math.min(right - left, Math.floor(t.apexOffset));
+      const x = (date: string) =>
+        a.x + (bars.findIndex((z) => z.timestamp === timestampOf(date)) - left) * step;
+      const figures: OverlayFigure[] = [];
+      const label = labelLayout(bounding, current);
+      const apex = a.x + t.apexOffset * step;
+      const peak = {
+        x: apex,
+        y: yAxis.convertToPixel(t.upper.start + t.apexOffset * t.upper.slope),
+      };
+      for (const [from, to] of [
+        [a, b],
+        [c, d],
+      ]) {
+        figures.push({
+          type: "line",
+          attrs: { coordinates: [from, to] },
+          styles: { color: "#548bea", size: 2 },
+        });
+        if (peak.x > to.x)
+          figures.push({
+            type: "line",
+            attrs: { coordinates: [to, peak] },
+            styles: { color: "#548bea", style: "dashed" },
+          });
+      }
+      if (apex >= 0 && apex < bounding.width) figures.push(label(apex, peak.y, "رأس نظری"));
+      for (const p of t.contacts)
+        figures.push({
+          type: "circle",
+          attrs: { x: x(p.date), y: yAxis.convertToPixel(p.price), r: 4 },
+          styles: { style: "fill", color: "#548bea" },
+        });
+      if (t.breakout) {
+        const bx = x(t.breakout.date),
+          by = yAxis.convertToPixel(t.breakout.price);
+        figures.push({
+          type: "circle",
+          attrs: { x: bx, y: by, r: 5 },
+          styles: { style: "fill", color: t.direction === "Up" ? "#059669" : "#dc2626" },
+        });
+        figures.push(
+          label(
+            bx,
+            by,
+            "شکست " +
+              (t.direction === "Up" ? "صعودی" : "نزولی") +
+              (t.volumeRatio == null
+                ? " · حجم نامشخص"
+                : " · حجم ×" + t.volumeRatio.toLocaleString("fa-IR", { maximumFractionDigits: 2 })),
+          ),
+        );
+        for (const [price, title, color] of [
+          [t.target, "هدف", "#059669"],
+          [t.invalidation, "ابطال", "#dc2626"],
+        ] as const) {
+          if (price == null) continue;
+          const y = yAxis.convertToPixel(price);
+          if (y >= 0 && y < bounding.height)
+            figures.push({
+              type: "line",
+              attrs: {
+                coordinates: [
+                  { x: bx, y },
+                  { x: Math.max(bx + 24, x(t.end)), y },
+                ],
+              },
+              styles: { color, style: "dashed" },
+            });
+          figures.push(
+            label(
+              bx,
+              y,
+              (y < 0 ? "↑ " : y > bounding.height ? "↓ " : "") +
+                title +
+                " " +
+                price.toLocaleString("fa-IR"),
+            ),
+          );
+        }
+        if (t.retest && t.boundary != null)
+          figures.push(label(x(t.retest), yAxis.convertToPixel(t.boundary), "پولبک"));
+      }
+      return figures;
+    },
   });
   registerOverlay({
     name: "sapioDoublePattern",
@@ -1084,15 +1183,16 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
     },
     focusDivergence(focus, details, failed) {
       const initial = source;
+      const triangle = "triangle" in focus ? focus.triangle : undefined;
       const pattern = "pattern" in focus ? focus.pattern : undefined;
       const event = "event" in focus ? focus.event : undefined;
-      const data = "pattern" in focus ? focus.data : focus.result.data;
-      const result = "pattern" in focus ? focus.data : focus.result;
+      const data = "data" in focus ? focus.data : focus.result.data;
+      const result = "data" in focus ? focus.data : focus.result;
       const values =
         "event" in focus ? focus.result.data?.values[focus.event.indicator] : undefined;
       let drawn = false;
       const paneId = "sapio_divergence_pane";
-      const groupId = pattern ? "sapio_pattern" : "sapio_divergence";
+      const groupId = triangle ? "sapio_triangle" : pattern ? "sapio_pattern" : "sapio_divergence";
       const original = chart.getBarSpace().bar;
       const bars = chart.getDataList();
       const offset = chart.getVisibleRange().realTo - bars.length;
@@ -1101,11 +1201,18 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
         stopped = false,
         indicator: string | null = null;
       let requested: number | undefined;
-      const firstDate = "pattern" in focus ? focus.pattern.first.date : focus.event.first.date;
+      const firstDate =
+        "triangle" in focus
+          ? focus.triangle.contacts[0].date
+          : "pattern" in focus
+            ? focus.pattern.first.date
+            : focus.event.first.date;
       const start = timestampOf(firstDate);
-      const endDate = pattern
-        ? (pattern.breakout?.date ?? pattern.changes.at(-1)?.date ?? pattern.available)
-        : event!.second.date;
+      const endDate = triangle
+        ? triangle.end
+        : pattern
+          ? (pattern.breakout?.date ?? pattern.changes.at(-1)?.date ?? pattern.available)
+          : event!.second.date;
       const end = timestampOf(endDate);
       const schedule = () => {
         cancelAnimationFrame(frame);
@@ -1113,7 +1220,7 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
       };
       function show() {
         if (stopped || source !== initial) return;
-        if (!data || (!pattern && !values)) return failed();
+        if (!data || (!triangle && !pattern && !values)) return failed();
         const list = chart.getDataList();
         const oldest = list[0]?.timestamp;
         if (oldest == null) return failed();
@@ -1139,6 +1246,22 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             Math.abs(list[i].low - result.low[j]) > 0.0001
           )
             return failed();
+        }
+        if (triangle && !drawn) {
+          const coords = trianglePoints(triangle, data.dates);
+          if (coords.length !== 4) return failed();
+          const id = chart.createOverlay({
+            name: "sapioTriangle",
+            paneId: CANDLE_PANE,
+            groupId,
+            lock: true,
+            extendData: triangle,
+            points: coords.map((p) => ({ timestamp: timestampOf(p.date), value: p.price })),
+            onClick: () => details(),
+            onRightClick: (e) => e.preventDefault?.(),
+          });
+          if (!id) return failed();
+          drawn = true;
         }
         if (pattern && !drawn) {
           const coords = [

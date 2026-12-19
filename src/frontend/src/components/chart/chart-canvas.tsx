@@ -9,7 +9,9 @@ import type { ChartBar, ChartBarsPage, ChartTimeframe } from "@/lib/chart/types"
 import type { ChartFocus as DivergenceFocus } from "@/lib/chart/divergences";
 import { kinds, type PatternFocus } from "@/lib/chart/patterns";
 import { PatternDetails } from "./pattern-panel";
-type ChartFocus = DivergenceFocus | PatternFocus;
+import { triangleNames, type TriangleFocus } from "@/lib/chart/triangles";
+import { TriangleDetails } from "./triangle-panel";
+type ChartFocus = DivergenceFocus | PatternFocus | TriangleFocus;
 import { Focus } from "./divergence-panel";
 interface ChartCanvasProps {
   focus?: ChartFocus;
@@ -154,16 +156,20 @@ export function ChartCanvas({
           >
             جزئیات{" "}
             <b dir="ltr">
-              {"pattern" in focus
-                ? kinds[focus.pattern.kind]
-                : focus.event.indicator + " " + focus.event.kind}
+              {"triangle" in focus
+                ? triangleNames[focus.triangle.kind]
+                : "pattern" in focus
+                  ? kinds[focus.pattern.kind]
+                  : focus.event.indicator + " " + focus.event.kind}
             </b>
           </button>
           <button type="button" className="min-h-9 px-2" onClick={onExitFocus}>
             بازگشت به نمودار
           </button>
           {detail === focus &&
-            ("pattern" in focus ? (
+            ("triangle" in focus ? (
+              <TriangleDetails item={focus.triangle} close={() => setDetail(undefined)} />
+            ) : "pattern" in focus ? (
               <PatternDetails pattern={focus.pattern} onClose={() => setDetail(undefined)} />
             ) : (
               <Focus

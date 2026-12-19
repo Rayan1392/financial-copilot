@@ -1,6 +1,8 @@
 import type { PatternData, Point } from "./patterns";
 
 export const triangleNames = {
+  HeadShoulders: "سر و شانه",
+  InverseHeadShoulders: "سر و شانه معکوس",
   Rectangle: "مستطیل",
   Flag: "پرچم",
   Pennant: "پرچم سه‌گوش",
@@ -33,6 +35,7 @@ export type Triangle = {
   } | null;
   midpoint?: boolean;
   relatedRanges?: Triangle[];
+  shoulders?: { height: number; margin: number; trigger: number | null } | null;
   id: string;
   kind: TriangleKind;
   pole?: { start: Point; retracement: number; consolidationVolumeRatio: number | null } | null;
@@ -118,4 +121,19 @@ export function rangeHistory(t: Triangle, triangles?: TriangleData, flags?: Tria
       x.contacts.length === t.contacts.length &&
       x.contacts.every((c, i) => c.date === t.contacts[i].date),
   );
+}
+
+export const shoulderLabels = ["شانهٔ چپ", "گردن ۱", "سر", "گردن ۲", "شانهٔ راست"];
+export function shoulderPath(t: Triangle, dates: string[]) {
+  if (!t.shoulders || t.contacts.length !== 5) return [];
+  const available = dates.indexOf(t.available);
+  const end = dates.indexOf(t.breakout?.date ?? t.end);
+  if (available < 0 || end < available) return [];
+  let previous = -1;
+  for (const point of t.contacts) {
+    const index = dates.indexOf(point.date);
+    if (index <= previous || index > available) return [];
+    previous = index;
+  }
+  return t.contacts.map((point, i) => ({ ...point, label: shoulderLabels[i] }));
 }

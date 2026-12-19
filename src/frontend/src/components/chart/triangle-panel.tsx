@@ -5,10 +5,13 @@ import {
   getFlagStatus,
   scanFlags,
   getRectangleStatus,
+  getShoulderStatus,
+  scanShoulders,
   scanRectangles,
 } from "@/lib/chart/chart.functions";
 import {
   triangleNames,
+  shoulderLabels,
   rangeHistory,
   rangeMetrics,
   rangeStates,
@@ -42,19 +45,27 @@ export function TrianglePanel(props: PanelProps) {
       <StructureList {...props} flags={false} />
       <StructureList {...props} flags />
       <StructureList {...props} flags={false} rectangle />
+      <StructureList {...props} flags={false} shoulders />
     </>
   );
 }
 
 function StructureList({
   rectangle = false,
+  shoulders = false,
   flags,
   page,
   viewer,
   onShow,
-}: PanelProps & { flags: boolean; rectangle?: boolean }) {
+}: PanelProps & { flags: boolean; rectangle?: boolean; shoulders?: boolean }) {
   const [midpoint, setMidpoint] = useState(true);
-  const title = rectangle ? "مستطیل و محدودهٔ رِنج" : flags ? "پرچم و پرچم سه‌گوش" : "الگوهای مثلث";
+  const title = shoulders
+    ? "سر و شانه"
+    : rectangle
+      ? "مستطیل و محدودهٔ رِنج"
+      : flags
+        ? "پرچم و پرچم سه‌گوش"
+        : "الگوهای مثلث";
   const [direction, setDirection] = useState("");
   const [access, setAccess] = useState<{ credits: number; kinds: TriangleKind[] }>();
   const [tab, setTab] = useState<keyof typeof tabs>("active");
@@ -64,7 +75,14 @@ function StructureList({
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
-    (rectangle ? getRectangleStatus() : flags ? getFlagStatus() : getTriangleStatus())
+    (shoulders
+      ? getShoulderStatus()
+      : rectangle
+        ? getRectangleStatus()
+        : flags
+          ? getFlagStatus()
+          : getTriangleStatus()
+    )
       .then((x) => {
         if (active.current && x.enabled) setAccess(x);
       })
@@ -72,13 +90,15 @@ function StructureList({
     return () => {
       active.current = false;
     };
-  }, [flags, rectangle]);
+  }, [flags, rectangle, shoulders]);
   if (!access) return null;
   if (page.basis !== "Adjusted")
     return <p className="p-2 text-xs">بررسی {title} به نمودار تعدیل‌شده نیاز دارد.</p>;
-  const data = rectangle
-    ? viewer.rectangles
-    : visibleStructures(flags, viewer.triangles, viewer.flags);
+  const data = shoulders
+    ? viewer.shoulders
+    : rectangle
+      ? viewer.rectangles
+      : visibleStructures(flags, viewer.triangles, viewer.flags);
   const category = (t: Triangle) =>
     t.range && rangeStates.some((state) => state === t.state) ? "active" : triangleTab(t.state);
   const matches = (t: Triangle) =>
@@ -91,7 +111,9 @@ function StructureList({
     setBusy(true);
     setError("");
     try {
-      const result = await (rectangle ? scanRectangles : flags ? scanFlags : scanTriangles)({
+      const result = await (
+        shoulders ? scanShoulders : rectangle ? scanRectangles : flags ? scanFlags : scanTriangles
+      )({
         data: {
           symbol: page.instrument.symbol,
           version: page.version,
@@ -107,9 +129,13 @@ function StructureList({
         result.timeframe === page.timeframe &&
         result.priceSource === (page.priceSource ?? "Close")
       )
-        (rectangle ? viewer.storeRectangles : flags ? viewer.storeFlags : viewer.storeTriangles)(
-          result.data,
-        );
+        (shoulders
+          ? viewer.storeShoulders
+          : rectangle
+            ? viewer.storeRectangles
+            : flags
+              ? viewer.storeFlags
+              : viewer.storeTriangles)(result.data);
       else setError(messages[result.status] ?? "بررسی الگوها در دسترس نیست.");
     } catch {
       if (active.current) setError("دریافت الگوها ناموفق بود.");
@@ -171,7 +197,8 @@ function StructureList({
               </select>
             </>
           )}
-          {!rectangle &&
+          {!shoulders &&
+            !rectangle &&
             !flags &&
             viewer.triangles &&
             data.events.length < viewer.triangles.events.length && (
@@ -348,11 +375,29 @@ export function TriangleDetails({ item: t, close }: { item: Triangle; close: () 
           ))}
         </details>
       )}
-      {!t.range && t.kind !== "Flag" && <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>}
-      {[...t.contacts, ...(t.range?.laterTouches ?? [])].map((c) => (
+      {t.shoulders && (
+        <>
+          <p>
+            شانهٔ راست {date(t.contacts[4].date)} · تأیید نقطه {date(t.contacts[4].confirmed)}
+          </p>
+          <p>
+            ارتفاع سر از خط گردن {num(t.shoulders.height)} · حاشیهٔ شکست {num(t.shoulders.margin)}
+          </p>
+          {t.shoulders.trigger != null && (
+            <p>
+              تأیید با بسته‌شدن {t.kind === "HeadShoulders" ? "پایین‌تر" : "بالاتر"} از{" "}
+              {num(t.shoulders.trigger)}
+            </p>
+          )}
+        </>
+      )}
+      {!t.shoulders && !t.range && t.kind !== "Flag" && (
+        <p>رأس نظری، {num(t.apexOffset)} کندل پس از شروع</p>
+      )}
+      {[...t.contacts, ...(t.range?.laterTouches ?? [])].map((c, index) => (
         <div key={c.date} className="flex justify-between">
           <span>
-            {c.high ? "سقف" : "کف"} · {date(c.date)}
+            {t.shoulders ? shoulderLabels[index] : c.high ? "سقف" : "کف"} · {date(c.date)}
           </span>
           {num(c.price)}
         </div>

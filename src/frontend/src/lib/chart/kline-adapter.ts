@@ -1,4 +1,4 @@
-import { trianglePoints, type Triangle } from "./triangles";
+import { shoulderLabels, shoulderPath, trianglePoints, type Triangle } from "./triangles";
 import { fibLabel, labelLayout, labelStyle, liveTag } from "./overlay-labels";
 import {
   advancedTools,
@@ -403,24 +403,56 @@ function registerOnce() {
         x: apex,
         y: yAxis.convertToPixel(t.upper.start + t.apexOffset * t.upper.slope),
       };
-      for (const [from, to] of [
-        [a, b],
-        [c, d],
-      ]) {
+      if (t.shoulders) {
+        const path = t.contacts.map((p) => ({ x: x(p.date), y: yAxis.convertToPixel(p.price) }));
         figures.push({
           type: "line",
-          attrs: { coordinates: [from, to] },
+          attrs: { coordinates: path },
           styles: { color: "#548bea", size: 2 },
         });
-        if (!t.range && t.kind !== "Flag" && peak.x > to.x)
+        figures.push({
+          type: "line",
+          attrs: { coordinates: [{ x: path[1].x, y: path[1].y }, b] },
+          styles: { color: "#d97706", size: 2, style: "dashed" },
+        });
+        path.forEach((point, index) =>
+          figures.push(label(point.x, point.y, shoulderLabels[index])),
+        );
+        figures.push(
+          label(
+            x(t.available),
+            a.y,
+            "تشخیص " + new Date(t.available).toLocaleDateString("fa-IR", { timeZone: "UTC" }),
+          ),
+        );
+        if (t.shoulders.trigger != null)
+          figures.push(
+            label(
+              b.x,
+              yAxis.convertToPixel(t.shoulders.trigger),
+              "آستانه " + t.shoulders.trigger.toLocaleString("fa-IR"),
+            ),
+          );
+      } else {
+        for (const [from, to] of [
+          [a, b],
+          [c, d],
+        ]) {
           figures.push({
             type: "line",
-            attrs: { coordinates: [to, peak] },
-            styles: { color: "#548bea", style: "dashed" },
+            attrs: { coordinates: [from, to] },
+            styles: { color: "#548bea", size: 2 },
           });
+          if (!t.range && t.kind !== "Flag" && peak.x > to.x)
+            figures.push({
+              type: "line",
+              attrs: { coordinates: [to, peak] },
+              styles: { color: "#548bea", style: "dashed" },
+            });
+        }
+        if (!t.range && t.kind !== "Flag" && apex >= 0 && apex < bounding.width)
+          figures.push(label(apex, peak.y, "رأس نظری"));
       }
-      if (!t.range && t.kind !== "Flag" && apex >= 0 && apex < bounding.width)
-        figures.push(label(apex, peak.y, "رأس نظری"));
       if (t.pole) {
         const from = t.pole.start,
           to = t.contacts[0];
@@ -1294,6 +1326,8 @@ export function createKLineAdapter(container: HTMLElement, theme: ChartTheme): C
             return failed();
         }
         if (triangle && !drawn) {
+          if (triangle.shoulders && shoulderPath(triangle, data.dates).length !== 5)
+            return failed();
           const coords = trianglePoints(triangle, data.dates);
           if (
             coords.length !== 4 ||

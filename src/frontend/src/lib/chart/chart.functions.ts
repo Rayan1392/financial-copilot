@@ -282,3 +282,30 @@ export const scanRectangles = createServerFn({ method: "POST" })
       throw error;
     }
   });
+
+export const getShoulderStatus = createServerFn({ method: "GET" })
+  .middleware([requireFinancialCopilotAuth])
+  .handler(async ({ context }) =>
+    financialCopilotServerApi<{
+      enabled: boolean;
+      credits: number;
+      kinds: import("./triangles").TriangleKind[];
+    }>(context, "/api/v1/charts/shoulders/status"),
+  );
+
+export const scanShoulders = createServerFn({ method: "POST" })
+  .middleware([requireFinancialCopilotAuth])
+  .inputValidator((data: z.input<typeof divergenceInput>) => divergenceInput.parse(data))
+  .handler(async ({ context, data }) => {
+    try {
+      return await financialCopilotServerApi<import("./triangles").TriangleResponse>(
+        context,
+        "/api/v1/charts/shoulders",
+        { method: "POST", body: JSON.stringify(data) },
+      );
+    } catch (error) {
+      if (error instanceof FinancialCopilotApiError && error.status === 402)
+        return { status: "Insufficient" as const, data: null };
+      throw error;
+    }
+  });

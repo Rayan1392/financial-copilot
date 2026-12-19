@@ -1,5 +1,6 @@
 import { PriceNotice, PriceSelector } from "@/components/chart/price-source";
 import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
+import { TrianglePanel } from "@/components/chart/triangle-panel";
 import { PatternPanel } from "@/components/chart/pattern-panel";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
@@ -238,6 +239,14 @@ function MobileChart() {
         <StructurePanel model={structure} />
         {page && (
           <PatternPanel
+            key={[page.instrument.symbol, page.version, page.timeframe, page.basis].join("/")}
+            page={page}
+            viewer={viewer}
+            onShow={closeSheet}
+          />
+        )}
+        {page && (
+          <TrianglePanel
             key={[page.instrument.symbol, page.version, page.timeframe, page.basis].join("/")}
             page={page}
             viewer={viewer}

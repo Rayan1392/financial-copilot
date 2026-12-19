@@ -49,13 +49,21 @@ public sealed class ChartStructureAccess215Tests
         var scan = new DivergenceRequest("فولاد", "1234567890abcdef", "Daily", "Adjusted");
         Assert.IsType<NotFoundResult>(await controller.Patterns(scan,access,null!,null!,default));
         Assert.IsType<NotFoundResult>(await controller.Divergences(scan, access, null!, null!, default));
+        Assert.IsType<NotFoundResult>(await controller.Triangles(scan,access,null!,null!,default));
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>
         {
+            ["TechnicalChart:Patterns:AscendingTriangle"]="true",
             ["TechnicalChart:Patterns:DoubleTop"]="true",
             ["TechnicalChart:Divergences:Enabled"]="true", ["TechnicalChart:Divergences:RSI"]="true"
         }).Build();
         var gated = new ChartsController(new ChartSettings(chart),new AdminPolicy(admin),
             NullLogger<ChartsController>.Instance,config) { ControllerContext=controller.ControllerContext };
+        var triangle = Assert.IsType<OkObjectResult>(await gated.TriangleStatus(access));
+        Assert.Equal(Allowed(chart) && Allowed(structure),
+            JsonSerializer.SerializeToElement(triangle.Value).GetProperty("enabled").GetBoolean());
+        if (!Allowed(chart) || !Allowed(structure))
+            Assert.IsType<NotFoundResult>(await gated.Triangles(scan,access,null!,null!,default));
+        else Assert.IsType<BadRequestResult>(await gated.Triangles(scan with { Basis="Raw" },access,null!,null!,default));
         var pattern = Assert.IsType<OkObjectResult>(await gated.PatternStatus(access));
         Assert.Equal(Allowed(chart) && Allowed(structure),
             JsonSerializer.SerializeToElement(pattern.Value).GetProperty("enabled").GetBoolean());

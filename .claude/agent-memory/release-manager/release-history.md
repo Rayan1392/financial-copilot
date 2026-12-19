@@ -3,6 +3,29 @@
 Detailed release records moved out of `MEMORY.md` on 2026-11-23 to keep it under its read limit. `CHANGELOG.md`
 remains the source of truth for what each version contains.
 
+## Release 2.10.0
+
+- Released on 2026-12-19 (MINOR by the owner's rule). Carries everything in 2.9.0, plus BUG-174 (PR #264) and the C4.1 native
+  divergence focus (Feature 215). The prod merge commit is 6309763d; its tree equals develop f2f71a7a.
+- BUG-174: deploy builds keep a BuildKit NuGet/npm cache, five NuGet versions are pinned, builds run in their own process group
+  with a 45-min limit, and a lock held only by leftovers of an earlier deploy is recovered. Ops/Dockerfile only; it has no
+  CHANGELOG line.
+- Deploy run 50458485225:
+  - Attempt 1 stopped at the 45-min limit while restoring from api.nuget.org. The site stayed on v2.8.0 and nothing was left
+    running.
+  - Attempt 2 restored from the kept cache in under a minute and deployed at 08:26 UTC (image 6309763). All health checks
+    passed.
+- Migration `Feature215ChartLayouts` (from 2.9.0) ran. The NuGet cache on the server is about 2 GB.
+
+## Release 2.9.0
+
+- Tagged on 2026-12-19 on prod 722361a4 (Feature 217 phase 0 released dark with the switch off, PR #263; Peyrouz's chart
+  C2.3/C4.1 work; migration `Feature215ChartLayouts`). **It was never deployed.**
+  - The deploy stalled in `dotnet restore`.
+  - A cancelled attempt left an orphaned buildx holding the deploy lock.
+  - The re-dispatched run 50452114401 was cancelled with the owner's OK, and its leftover chain was stopped.
+- Everything in 2.9.0 reached production with 2.10.0.
+
 ## Release 1.88.0
 
 - Released on 2026-12-10 (MINOR by the owner's rule; Fixed only). BUG-142 / Feature 196 change «prod-fallback-underlying»

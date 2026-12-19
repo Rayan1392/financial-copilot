@@ -133,6 +133,37 @@ const esbuild = require("esbuild"),
         await wait();
         cancel();
         if (!rejected) throw new Error("revision mismatch accepted");
+        payload.result.high[102] -= 1;
+        const data = { ...payload.result, dates: payload.result.data.dates };
+        const pattern = {
+          kind: "Bottom",
+          first: point(102),
+          neck: { date: bars[114].date, price: 106 },
+          second: point(127),
+          invalidation: 94.09,
+          breakout: { date: bars[155].date, price: 107 },
+          changes: [],
+        };
+        const dismiss = a.focusDivergence(
+          { pattern, data },
+          () => {},
+          () => failed++,
+        );
+        await wait();
+        const drawings = chart.getOverlays({ groupId: "sapio_pattern" });
+        if (
+          drawings.length !== 1 ||
+          drawings[0].paneId !== "candle_pane" ||
+          drawings[0].points.length !== 5
+        )
+          throw new Error("pattern geometry missing");
+        if (chart.getIndicators().some((i) => i.name === "sapioEvidence"))
+          throw new Error("temporary oscillator leaked");
+        if (chart.getVisibleRange().from > 102 || chart.getVisibleRange().to <= 155)
+          throw new Error("breakout outside viewport");
+        dismiss();
+        if (chart.getOverlays({ groupId: "sapio_pattern" }).length)
+          throw new Error("pattern leaked");
         await wait();
         return {
           older,

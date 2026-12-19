@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-19
+
+با فعال شدن بررسی الگوها، می‌توانید شکل‌گیری سقف و کف دوقلو را تا شکست خط گردن روی نمودار دنبال کنید.
+
+### Added
+
+- در صورت فعال بودن بررسی الگوهای دوقلو، می‌توانید سقف و کف دوقلو، خط گردن و کندل تأیید شکست را روی نمودار تعدیل‌شده ببینید و تاریخچهٔ هر الگو را مرور کنید. بررسی موفق حتی با نتیجهٔ خالی مشمول سقف مشترک یک اعتبار روزانه برای هر نماد است.
+
 ## [2.10.0] - 2026-12-19
 
 با انتخاب یک واگرایی، نمودار روی همان دو نقطه متمرکز می‌شود.
@@ -1745,7 +1753,8 @@
 - تأیید ایمیل و بازیابی گذرواژه.
 - پنل مدیریت داده‌ها و کاربران.
 
-[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.10.0...develop
+[Unreleased]: https://github.com/Rayan1392/financial-copilot/compare/v2.11.0...develop
+[2.11.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/Rayan1392/financial-copilot/compare/v2.7.0...v2.8.0

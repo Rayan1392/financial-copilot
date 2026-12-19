@@ -16,8 +16,18 @@ export function useDivergenceFocus(
     result?: ScanResult;
     filters?: string[];
   }>();
+  const [pattern, setPattern] = useState<{
+    page: ChartBarsPage;
+    focus: import("@/lib/chart/patterns").PatternFocus;
+  }>();
+  const [snapshot, cache] = useState<{
+    page: ChartBarsPage;
+    data: import("@/lib/chart/patterns").PatternData;
+  }>();
   const current = state?.page === page ? state : undefined;
   useEffect(() => {
+    setPattern((x) => (x?.page === page ? x : undefined));
+    cache((x) => (x?.page === page ? x : undefined));
     setState((s) => (s?.page === page ? s : undefined));
   }, [page]);
   const focus = current?.focus;
@@ -25,8 +35,21 @@ export function useDivergenceFocus(
   const full = paneCount(indicators) >= limit;
   const available = focus && (!full || panes.some((p) => p.uid === focus.swap)) ? focus : undefined;
   return {
-    focus: available,
-    close: () => setState((s) => s && { ...s, focus: undefined }),
+    focus: pattern?.page === page ? pattern?.focus : available,
+    patterns: snapshot?.page === page ? snapshot?.data : undefined,
+    storePatterns: (data: import("@/lib/chart/patterns").PatternData) => {
+      if (page) cache({ page, data });
+    },
+    showPattern: (value: import("@/lib/chart/patterns").PatternFocus) => {
+      if (page) {
+        setState((s) => s && { ...s, focus: undefined });
+        setPattern({ page, focus: value });
+      }
+    },
+    close: () => {
+      setPattern(undefined);
+      setState((s) => s && { ...s, focus: undefined });
+    },
     cache: current,
     save: (result: ScanResult | undefined, filters: string[]) => {
       if (page) setState({ page, result, filters });
@@ -43,6 +66,7 @@ export function useDivergenceFocus(
         )
       )
         return false;
+      setPattern(undefined);
       setState({ page, result, filters, focus: { event, result, swap: last?.uid } });
       return true;
     },

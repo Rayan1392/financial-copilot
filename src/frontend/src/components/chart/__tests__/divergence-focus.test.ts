@@ -33,3 +33,27 @@ it("requires consent before borrowing a pane and clears focus on revision change
     confirm.mockRestore();
   }
 });
+
+it("switches between pattern and oscillator focus without losing the cached analysis", () => {
+  const page = { version: "one" } as ChartBarsPage;
+  const scan = { version: "one" } as ChartFocus["result"];
+  const pattern = {
+    pattern: { kind: "Top" },
+    data: { events: [] },
+  } as unknown as import("@/lib/chart/patterns").PatternFocus;
+  const { result } = renderHook(() => useDivergenceFocus(page, [], 5));
+  act(() => {
+    result.current.show({ id: "one" } as ChartFocus["event"], scan, []);
+  });
+  act(() => {
+    result.current.storePatterns(pattern.data);
+    result.current.showPattern(pattern);
+  });
+  expect(result.current.focus).toBe(pattern);
+  expect(result.current.cache?.result).toBe(scan);
+  act(() => {
+    result.current.show({ id: "two" } as ChartFocus["event"], scan, []);
+  });
+  expect(result.current.focus).not.toBe(pattern);
+  expect(result.current.patterns).toBe(pattern.data);
+});

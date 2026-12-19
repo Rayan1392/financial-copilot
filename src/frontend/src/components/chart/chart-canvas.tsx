@@ -6,7 +6,10 @@ import { createChartAdapter, type ActiveIndicator, type ChartAdapter } from "@/l
 import { readChartTheme, watchTheme } from "@/lib/chart/theme";
 import type { ChartBar, ChartBarsPage, ChartTimeframe } from "@/lib/chart/types";
 
-import type { ChartFocus } from "@/lib/chart/divergences";
+import type { ChartFocus as DivergenceFocus } from "@/lib/chart/divergences";
+import { kinds, type PatternFocus } from "@/lib/chart/patterns";
+import { PatternDetails } from "./pattern-panel";
+type ChartFocus = DivergenceFocus | PatternFocus;
 import { Focus } from "./divergence-panel";
 interface ChartCanvasProps {
   focus?: ChartFocus;
@@ -148,15 +151,24 @@ export function ChartCanvas({
           >
             جزئیات{" "}
             <b dir="ltr">
-              {focus.event.indicator} {focus.event.kind}
+              {"pattern" in focus
+                ? kinds[focus.pattern.kind]
+                : focus.event.indicator + " " + focus.event.kind}
             </b>
           </button>
           <button type="button" className="min-h-9 px-2" onClick={onExitFocus}>
             بازگشت به نمودار
           </button>
-          {detail === focus && (
-            <Focus event={focus.event} result={focus.result} onClose={() => setDetail(undefined)} />
-          )}
+          {detail === focus &&
+            ("pattern" in focus ? (
+              <PatternDetails pattern={focus.pattern} onClose={() => setDetail(undefined)} />
+            ) : (
+              <Focus
+                event={focus.event}
+                result={focus.result}
+                onClose={() => setDetail(undefined)}
+              />
+            ))}
         </div>
       )}
       {failed && (

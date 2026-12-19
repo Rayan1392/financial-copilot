@@ -84,7 +84,10 @@ Status: Gate B: Approved by Kamran on 2026-12-18 («Feature 217 — Phase 0: Fin
   population weights recorded privately.
 - [x] 4.4 Gold labeled by the agent from the question and earlier turns only (no model output); legacy routes mapped
   through the capability map. Labeling and legacy-class rules are in the private folder's README.
-- [ ] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8). Hashes are already in the
+- [~] 4.5 Owner checks 50 random Dev+Holdout labels; corrections; freeze (SHA-256) (AC-8). 2026-12-19: the owner
+  corrected «… را تفسیر کن» (BUG-173, 20 labels); at the owner's request the agent reviewed the other 48 rows and found
+  advice and forecast questions labeled unsupported although the catalog offers `advice.personal` (27 labels
+  relabeled). Open: the owner accepts the corrected sample, then the hashes freeze. Hashes are already in the
   private manifest; any correction changes them.
 - [x] 4.6 One request file per dataset (dev, holdout, regression, consistency 50 × 3), checked against the catalog
   and the request limits. Holdout at default prices may reach the $3 cost cap: raise `MaxCostUsdPerRun` for that run.

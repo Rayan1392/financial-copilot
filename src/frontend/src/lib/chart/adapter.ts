@@ -33,6 +33,11 @@ export interface ChartAdapter {
   /** Replaces or appends the newest bar (today's refresh). */
   upsertBar(bar: ChartBar): void;
   /** Refresh the marker layer without resetting the viewport. */
+  focusDivergence(
+    focus: import("./divergences").ChartFocus,
+    details: () => void,
+    failed: () => void,
+  ): () => void;
   setMarkers(price: number | null, showLimits: boolean, layers: StructureLayer[]): void;
   setIndicators(indicators: ActiveIndicator[]): void;
   setTheme(theme: ChartTheme): void;

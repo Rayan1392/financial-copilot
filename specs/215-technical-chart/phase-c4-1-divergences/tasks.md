@@ -25,7 +25,7 @@ Status: Gate A approved by Kamran against 2776dc0d. Gate B approved by Kamran on
 
 ### 3. Experience (AC05, AC08–10)
 - [ ] Wire chart.functions.ts and use-chart-page.ts. Cancel stale requests on navigation. Add RTL controls adjacent to structure-panel.tsx with cost disclosure, active count, filters, evidence and Persian error recovery.
-- [ ] Map dates through kline-adapter.ts, fetch missing history for focus, draw both panes and restore temporary state on exit. Ask before swapping a full pane. Never overwrite saved settings or drawings.
+- [x] Map dates through kline-adapter.ts, fetch missing history for focus, draw both panes and restore temporary state on exit. Ask before swapping a full pane. Never overwrite saved settings or drawings.
 
 ### 4. Validation and rollout (AC11)
 - [ ] Report event counts, precision, misses, uncertainty, lag, coverage and subsequent returns separately by detector, direction and timeframe. Freeze evaluation rules before holdout scoring. Compare with analyst labels independent of algorithm output.
@@ -45,6 +45,7 @@ Status: Gate A approved by Kamran against 2776dc0d. Gate B approved by Kamran on
 - AC01-05. Release focused unit run 29 passed including 136 chronological prefixes on generated data. Daily history is separate from the live quote. Weekly and monthly exclude the last observed group until a later session proves closure. Holiday finality, complete boundary and indicator parity coverage still need verification.
 - AC01, AC06-07. Release integration run 30 passed, zero skipped on isolated PostgreSQL. Includes controller access, C3 concurrent wallet, layout and structure replay tests. Shared billing identity is reused in code. Direct mixed C3/C4 concurrency and paid empty-scan API tests remain open.
 - AC08-10. 93 chart Vitest tests passed. ESLint clean for changed TS files. TypeScript diagnostics match the 39 existing C2.3 diagnostics. Isolated web and both messenger image builds passed. Chrome fixture smoke at 1280 and 390 CSS pixels confirmed explicit activation, four anchor markers and local filtering with one scan. This was not an authenticated app test.
-- Design deviation for review: a temporary two-pane focus dialog draws the returned revision directly. It does not zoom or add an oscillator to the main KLine chart. No existing pane is displaced. No automatic retry on navigation. Verify real device gestures, owner transitions and PWA/Telegram/Bale.
+- Main chart focus follow-up (2026-12-19, AC08–10). The selected event draws native segments on the candle pane and a temporary oscillator pane, and keeps the original evidence dialog accessible. The full-pane swap is opt-in and transient. Revision changes clear focus and the cached scan.
+- 94 chart tests passed. Chrome fixture runs at 1280 and 390 CSS pixels covered selection, details, close, filter reuse, older history, oscillator values, native panes, mismatched history rejection and restoration of bar spacing and right offset. Verify authenticated PWA, Telegram and Bale separately.
 - AC11. Offline scorer exercised on synthetic true-positive, false-positive and missed cases. No independently labelled holdout or owner precision review. Keep all switches off. No performance signoff.
 - Full Release unit project: 9632 passed, 21 failed of 9653. After restoring missing tracked fixtures the three affected suites passed all 57 tests including ten original failures. Eleven failures outside 215 remain unresolved, including a CRLF/LF mismatch in TechnicalSnapshot199Tests. No clean same-base full solution comparison.

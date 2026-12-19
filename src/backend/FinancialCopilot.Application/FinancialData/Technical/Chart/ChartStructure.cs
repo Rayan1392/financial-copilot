@@ -11,6 +11,7 @@ using FinancialCopilot.Domain.Financial.MarketPrices.Technical.Structure;
 
 namespace FinancialCopilot.Application.FinancialData.Technical.Chart;
 
+public sealed record TriangleResponse(string Status, string? Version = null, TriangleScan? Data = null, string? PriceSource = null, string? Timeframe = null);
 public sealed record PatternResponse(string Status, string? Version = null, PatternScan? Data = null);
 public sealed record StructureAccess(ChartAudience Audience);
 public sealed record ChartStructureRequest(string Symbol, string Version, string PriceSource = "Close");
@@ -28,6 +29,26 @@ public interface IChartStructureReader
 public sealed class ChartStructureQuery(ITechnicalInstrumentLookup instruments, TechnicalInputReader inputs,
     IChartStructureReader reader, ChartStructureBilling billing)
 {
+    public async Task<TriangleResponse> TrianglesAsync(DivergenceRequest request, CurrentActor actor,
+        IReadOnlySet<string> enabled, string correlationId, CancellationToken token)
+    {
+        if (enabled.Count == 0 || request.Basis != "Adjusted") return new("Unavailable");
+        var instrument = await instruments.FindAsync(request.Symbol.Trim(), token);
+        if (instrument == null) return new("Unavailable");
+        var input = await inputs.ReadAsync(instrument.InsCode, token);
+        if (input == null || input.Bars.Count == 0) return new("Unavailable");
+        var source = request.PriceSource == "Last" ? PriceBasis.Last : PriceBasis.Close;
+        if (ChartBarsQuery.Version(input, ChartPriceBasis.Adjusted, source) != request.Version) return new("Stale");
+        var series = DivergenceRequest.ClosedSeries(input.Bars, !instrument.IsIndex, request.Timeframe, source);
+        if (series == null) return new("InsufficientHistory");
+        if (source == PriceBasis.Last && series.Defects.Any(x => (x & BarDefectFlags.MissingLast) != 0))
+            return new("MissingLast");
+        var result = TriangleEngine.Scan(series, enabled, token);
+        if (result == null) return new("InsufficientHistory");
+        await billing.ChargeAsync(actor, input.InsCode, correlationId, token);
+        return new(result.Events.Count == 0 ? "Empty" : "Ready", request.Version, result, request.PriceSource, request.Timeframe);
+    }
+
     public async Task<PatternResponse> PatternsAsync(DivergenceRequest request, CurrentActor actor,
         bool tops, bool bottoms, string correlationId, CancellationToken token)
     {

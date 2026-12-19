@@ -125,6 +125,35 @@ public sealed class ChartsController(
         (configuration?.GetValue<bool>("TechnicalChart:Patterns:DoubleTop") == true,
          configuration?.GetValue<bool>("TechnicalChart:Patterns:DoubleBottom") == true);
 
+    private HashSet<string> TriangleAccess() =>
+        new[] { "Ascending", "Descending", "Symmetrical" }
+            .Where(kind => configuration?.GetValue<bool>($"TechnicalChart:Patterns:{kind}Triangle") == true)
+            .ToHashSet(StringComparer.Ordinal);
+
+    [HttpGet("triangles/status")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> TriangleStatus([FromServices] StructureAccess access)
+    {
+        var types = TriangleAccess();
+        return Ok(new { enabled = types.Count > 0 && await CanReadStructureAsync(access), kinds = types,
+            credits = ChartStructureBilling.Price });
+    }
+
+    [HttpPost("triangles")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Triangles([FromBody] DivergenceRequest request,
+        [FromServices] StructureAccess access, [FromServices] ICurrentActorContext actor,
+        [FromServices] ChartStructureQuery query, CancellationToken ct)
+    {
+        var types = TriangleAccess();
+        if (types.Count == 0 || !await CanReadStructureAsync(access)) return NotFound();
+        if (request.PriceSource is not ("Close" or "Last") || string.IsNullOrWhiteSpace(request.Symbol) || request.Symbol.Length > 40 ||
+            request.Version is not { Length: 16 } || !request.Version.All(Uri.IsHexDigit) ||
+            request.Basis != "Adjusted" || request.Timeframe is not ("Daily" or "Weekly" or "Monthly"))
+            return BadRequest();
+        return new JsonResult(await query.TrianglesAsync(request, actor.Actor, types, HttpContext.TraceIdentifier, ct), ResponseJson);
+    }
+
     [HttpGet("patterns/status")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> PatternStatus([FromServices] StructureAccess access)

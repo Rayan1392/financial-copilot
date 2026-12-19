@@ -1,6 +1,6 @@
 # Feature 215 C4.2 — Double tops and bottoms
 
-Preliminary design for Gate A, 2026-12-19. C4.1 validation remains open. No implementation or rollout approved.
+Gate A approved by Kamran on 2026-12-19 against 6521cd6d. C4.1 validation remains open. Gate B and rollout pending.
 
 ## Outcome
 

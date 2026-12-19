@@ -1,3 +1,4 @@
+import { PriceNotice, PriceSelector } from "@/components/chart/price-source";
 import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
 import { PatternPanel } from "@/components/chart/pattern-panel";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
@@ -44,6 +45,8 @@ function MobileChart() {
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
   const {
+    priceSource,
+    setPriceSource,
     drawingSessions,
     series,
     indicators,
@@ -114,7 +117,7 @@ function MobileChart() {
               }
             />
             <ChartSegment
-              label="مبنای قیمت"
+              label="تعدیل قیمت"
               value={basis}
               options={BASES}
               onChange={(value) =>
@@ -124,13 +127,15 @@ function MobileChart() {
                 })
               }
             />
+            <PriceSelector value={priceSource} onChange={setPriceSource} />
           </div>
         </header>
       )}
-      {page && (
+      <PriceNotice page={page} olderDates={series.olderFallbackDates} />
+      {series.layoutPage && (
         <LayoutPanel
-          key={documentKey(page)}
-          context={documentKey(page)}
+          key={documentKey(series.layoutPage)}
+          context={documentKey(series.layoutPage)}
           sessions={drawingSessions}
           indicators={indicators}
           hiddenLayers={structure.hidden}

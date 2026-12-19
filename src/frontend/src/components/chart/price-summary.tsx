@@ -19,7 +19,9 @@ export function PriceSummary({
   if (!last) return null;
   const price = livePrice ?? last.close;
   const previous = bars.at(-2)?.close;
-  const change = changePercent ?? (previous ? ((last.close - previous) / previous) * 100 : null);
+  const change =
+    (livePrice != null ? changePercent : null) ??
+    (previous ? ((last.close - previous) / previous) * 100 : null);
   const tone =
     change === null || change === 0
       ? "text-muted-foreground"
@@ -28,6 +30,7 @@ export function PriceSummary({
         : "text-rose";
   return (
     <div className={cn("flex items-baseline gap-2 font-fanum tabular-nums", className)}>
+      {livePrice != null && <span className="text-xs text-muted-foreground">لحظه‌ای</span>}
       <span className="font-bold">
         {toPersianNumerals(Math.round(price).toLocaleString("en-US"))}
       </span>

@@ -17,6 +17,8 @@ export interface ActiveIndicator {
 }
 
 export interface ChartSeriesSource {
+  priceSource?: "Close" | "Last";
+  session?: import("./drawings").DrawingSession;
   symbol: string;
   timeframe: ChartTimeframe;
   hasVolume: boolean;

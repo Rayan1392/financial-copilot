@@ -1,3 +1,4 @@
+import { PriceNotice, PriceSelector } from "@/components/chart/price-source";
 import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
 import { PatternPanel } from "@/components/chart/pattern-panel";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
@@ -44,6 +45,8 @@ function ChartPage() {
   const timeframe = search.tf ?? "D";
   const basis = search.basis ?? "adjusted";
   const {
+    priceSource,
+    setPriceSource,
     drawingSessions,
     series,
     indicators,
@@ -75,7 +78,7 @@ function ChartPage() {
 
   return (
     <div dir="rtl" className="flex h-screen flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-3">
+      <header className="flex h-14 shrink-0 items-center gap-2 overflow-x-auto border-b border-hairline px-3">
         <Link to="/chat" aria-label="بازگشت به ساپیو" className={ICON_BUTTON}>
           <ArrowRight className="size-5" />
         </Link>
@@ -99,7 +102,7 @@ function ChartPage() {
           onChange={(tf) => void navigate({ search: { ...search, tf } })}
         />
         <ChartSegment
-          label="مبنای قیمت"
+          label="تعدیل قیمت"
           value={basis}
           options={BASES}
           onChange={(value) =>
@@ -108,6 +111,7 @@ function ChartPage() {
             })
           }
         />
+        <PriceSelector value={priceSource} onChange={setPriceSource} />
         <div className="flex-1" />
         {page && (
           <PriceSummary
@@ -137,10 +141,11 @@ function ChartPage() {
           {fullScreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
         </button>
       </header>
-      {page && (
+      <PriceNotice page={page} olderDates={series.olderFallbackDates} />
+      {series.layoutPage && (
         <LayoutPanel
-          key={documentKey(page)}
-          context={documentKey(page)}
+          key={documentKey(series.layoutPage)}
+          context={documentKey(series.layoutPage)}
           sessions={drawingSessions}
           indicators={indicators}
           hiddenLayers={structure.hidden}

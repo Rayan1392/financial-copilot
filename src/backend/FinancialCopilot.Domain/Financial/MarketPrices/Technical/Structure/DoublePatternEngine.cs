@@ -20,7 +20,7 @@ public static class DoublePatternEngine
         CancellationToken token)
     {
         // ATR warmup, two extremes ten bars apart and final pivot confirmation.
-        if ((!tops && !bottoms) || series.Basis != PriceBasis.Close || series.Count < 27) return null;
+        if ((!tops && !bottoms) || series.Basis is not (PriceBasis.Close or PriceBasis.Last) || series.Count < 27) return null;
         var swings = StructureEngine.ConfirmedSwings(series);
         return Evaluate(series, swings, tops, bottoms, revision, token);
     }

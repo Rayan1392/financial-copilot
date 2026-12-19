@@ -33,6 +33,13 @@ public static class StructureEngine
         return Analyze(series, true);
     }
 
+    public static StructureResult EvaluateLastTrade(TechnicalSeries series)
+    {
+        if (series.Timeframe != TechnicalTimeframe.Daily || series.Basis != PriceBasis.Last)
+            throw new ArgumentException("Expected adjusted daily last trades.", nameof(series));
+        return Analyze(series, true);
+    }
+
     internal static IReadOnlyList<Swing> ConfirmedSwings(TechnicalSeries series) =>
         Analyze(series, false).Swings;
 

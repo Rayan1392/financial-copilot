@@ -110,7 +110,8 @@ export class DrawingSession {
   private past: Drawing[][] = [];
   private future: Drawing[][] = [];
   private listeners = new Set<() => void>();
-  private prices = new Map<string, string>();
+  private prices = { Close: new Map<string, string>(), Last: new Map<string, string>() };
+  viewport?: { space: number; offset: number; timestamp: number };
   private latest = "";
   get hasHistory() {
     return !!(
@@ -138,10 +139,10 @@ export class DrawingSession {
     this.state = { ...this.state, ...change };
     this.listeners.forEach((fn) => fn());
   }
-  observe(bars: ChartBar[]) {
+  observe(bars: ChartBar[], source: "Close" | "Last" = "Close") {
     const last = bars.at(-1)?.date;
     if (last && last > this.latest) this.latest = last;
-    if (historyChanged(this.prices, bars, this.latest)) {
+    if (historyChanged(this.prices[source], bars, this.latest)) {
       this.past = [];
       this.future = [];
       if (this.onCorrection) {

@@ -10,6 +10,8 @@ const messages = {
   Empty: "در این بازه ساختاری شناسایی نشد.",
   Unavailable: "دادهٔ تحلیل در دسترس نیست.",
   Stale: "داده تغییر کرده است. نمودار را دوباره بارگذاری کنید.",
+  MissingLast:
+    "آخرین معامله برای بخشی از سابقه موجود نیست. برای بررسی، قیمت پایانی را انتخاب کنید.",
   Insufficient: "اعتبار کافی نیست.",
 };
 const kinds = Object.keys(labels) as LayerKind[];
@@ -21,12 +23,14 @@ export function useStructure(page: ChartBarsPage | null) {
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<{
     key: string;
+    page: ChartBarsPage;
     layers: StructureLayer[];
     message: string;
   }>();
   const key = page?.version;
+  useEffect(() => setAnswer(undefined), [page]);
   const supported = page?.basis === "Adjusted" && page.timeframe === "Daily";
-  const current = supported && answer?.key === key ? answer : undefined;
+  const current = supported && answer?.page === page && answer?.key === key ? answer : undefined;
   useEffect(() => {
     let active = true;
     getStructureStatus()
@@ -44,10 +48,11 @@ export function useStructure(page: ChartBarsPage | null) {
     setPending(true);
     try {
       const result = await openStructure({
-        data: { symbol: page.instrument.symbol, version: key },
+        data: { symbol: page.instrument.symbol, version: key, priceSource: page.priceSource },
       });
       if (result.status !== "Ready" || !result.data) {
         setAnswer({
+          page,
           key,
           layers: empty,
           message: result.status === "Ready" ? messages.Empty : messages[result.status],
@@ -66,16 +71,16 @@ export function useStructure(page: ChartBarsPage | null) {
         .filter((x) => x.geometry.kind === "Channel" && !x.geometry.events.length)
         .slice(-1);
       if (!zones.length && !lines.length && !channels.length) {
-        setAnswer({ key, layers: empty, message: messages.Empty });
+        setAnswer({ page, key, layers: empty, message: messages.Empty });
         return;
       }
       const date = new Intl.DateTimeFormat("fa-IR", {
         dateStyle: "medium",
         timeZone: "UTC",
       }).format(new Date(result.data.revision.tradingDate));
-      setAnswer({ key, layers: [...zones, ...lines, ...channels], message: "تا " + date });
+      setAnswer({ page, key, layers: [...zones, ...lines, ...channels], message: "تا " + date });
     } catch {
-      setAnswer({ key, layers: empty, message: "دریافت تحلیل انجام نشد. دوباره تلاش کنید." });
+      setAnswer({ page, key, layers: empty, message: "دریافت تحلیل انجام نشد. دوباره تلاش کنید." });
     } finally {
       setPending(false);
     }

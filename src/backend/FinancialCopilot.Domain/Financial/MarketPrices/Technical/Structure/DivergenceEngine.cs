@@ -16,7 +16,7 @@ public static class DivergenceEngine
 
     public static DivergenceScan? Scan(TechnicalSeries s, IReadOnlySet<string> allowed, CancellationToken token = default)
     {
-        if (s.Count < 25 || s.Basis != PriceBasis.Close) return null;
+        if (s.Count < 25 || s.Basis is not (PriceBasis.Close or PriceBasis.Last)) return null;
         var close = s.Close.Select(x => (double?)x).ToArray();
         var macd = Ta.Combine(Ta.Ema(close, 12), Ta.Ema(close, 26), (a,b) => a-b);
         var values = new Dictionary<string, double?[]>();

@@ -87,9 +87,9 @@ public sealed class TechnicalSeries
             if (index > 0 && bar.TradingDate <= dates[index - 1])
                 throw new ArgumentException("Bars must be in ascending date order without duplicates.", nameof(barsOldestFirst));
 
-            var price = basis == PriceBasis.Last && bar.Last is { } last ? last : bar.Close;
+            var price = basis == PriceBasis.Last && bar.Last is > 0 ? bar.Last.Value : bar.Close;
             var flags = bar.Defects;
-            if (basis == PriceBasis.Last && bar.Last is null)
+            if (basis == PriceBasis.Last && bar.Last is not > 0)
                 flags |= BarDefectFlags.MissingLast;
 
             dates[index] = bar.TradingDate;

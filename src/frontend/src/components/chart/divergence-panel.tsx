@@ -15,6 +15,8 @@ const date = (v: string) => new Date(v).toLocaleDateString("fa-IR", { timeZone: 
 const num = (v: number) => v.toLocaleString("fa-IR", { maximumFractionDigits: 4 });
 const messages: Record<string, string> = {
   Stale: "داده تغییر کرده است. نمودار را تازه کنید.",
+  MissingLast:
+    "آخرین معامله برای بخشی از سابقه موجود نیست. برای بررسی، قیمت پایانی را انتخاب کنید.",
   Insufficient: "اعتبار کافی نیست.",
   Unavailable: "این تحلیل در دسترس نیست.",
   InsufficientHistory: "دادهٔ معتبر کافی نیست.",
@@ -234,6 +236,7 @@ export function DivergencePanel({
         data: {
           symbol: page.instrument.symbol,
           version: page.version,
+          priceSource: page.priceSource,
           timeframe: page.timeframe,
           basis: "Adjusted",
         },

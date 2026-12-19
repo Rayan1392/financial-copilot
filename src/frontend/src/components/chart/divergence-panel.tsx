@@ -1,3 +1,4 @@
+import type { useDivergenceFocus } from "./use-divergence-focus";
 import { useEffect, useRef, useState } from "react";
 import { getDivergenceStatus, scanDivergences } from "@/lib/chart/chart.functions";
 import type { ChartBarsPage } from "@/lib/chart/types";
@@ -25,7 +26,7 @@ const names: Record<string, string> = {
   history: "پایان‌یافته",
   preview: "در حال شکل‌گیری",
 };
-function Focus({
+export function Focus({
   result,
   event,
   onClose,
@@ -194,13 +195,21 @@ function Focus({
   );
 }
 
-export function DivergencePanel({ page }: { page: ChartBarsPage }) {
+export function DivergencePanel({
+  page,
+  viewer,
+  onShow,
+}: {
+  page: ChartBarsPage;
+  viewer?: ReturnType<typeof useDivergenceFocus>;
+  onShow?: () => void;
+}) {
   const [price, setPrice] = useState<number>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<ScanResult>();
+  const [result, setResult] = useState<ScanResult | undefined>(viewer?.cache?.result);
   const [selected, select] = useState<Divergence>();
-  const [filters, setFilters] = useState(["RSI", "MACD", "RD", "HD"]);
+  const [filters, setFilters] = useState(viewer?.cache?.filters ?? ["RSI", "MACD", "RD", "HD"]);
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -230,8 +239,10 @@ export function DivergencePanel({ page }: { page: ChartBarsPage }) {
         },
       });
       if (!alive.current) return;
-      if (answer.data && answer.version === page.version) setResult(answer);
-      else setError(messages[answer.status] ?? "تحلیل در دسترس نیست.");
+      if (answer.data && answer.version === page.version) {
+        setResult(answer);
+        viewer?.save(answer, filters);
+      } else setError(messages[answer.status] ?? "تحلیل در دسترس نیست.");
     } catch {
       if (alive.current) setError("دریافت تحلیل انجام نشد. دوباره تلاش کنید.");
     } finally {
@@ -262,7 +273,13 @@ export function DivergencePanel({ page }: { page: ChartBarsPage }) {
         <>
           <div className="flex justify-between">
             <strong>{num(rows.filter((e) => e.status === "Active").length)} واگرایی فعال</strong>
-            <button type="button" onClick={() => setResult(undefined)}>
+            <button
+              type="button"
+              onClick={() => {
+                setResult(undefined);
+                viewer?.save(undefined, filters);
+              }}
+            >
               بستن
             </button>
           </div>
@@ -295,7 +312,11 @@ export function DivergencePanel({ page }: { page: ChartBarsPage }) {
                 type="button"
                 key={e.id}
                 className="flex min-h-11 w-full flex-wrap items-center justify-between gap-1 border-b border-hairline"
-                onClick={() => select(e)}
+                onClick={() => {
+                  if (viewer && result) {
+                    if (viewer.show(e, result, filters)) onShow?.();
+                  } else select(e);
+                }}
               >
                 <b dir="ltr" className={e.kind.endsWith("+") ? "text-emerald-600" : "text-red-500"}>
                   {e.indicator} {e.kind}

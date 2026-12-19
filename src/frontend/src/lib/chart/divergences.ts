@@ -56,3 +56,5 @@ export function focusWindow(dates: string[], event: Divergence) {
   if (first < 0 || second <= first) return null;
   return { first, second, start: Math.max(0, first - 5), end: Math.min(dates.length, second + 9) };
 }
+
+export type ChartFocus = { event: Divergence; result: ScanResult; swap?: string };

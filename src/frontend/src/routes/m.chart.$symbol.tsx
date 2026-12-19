@@ -1,3 +1,4 @@
+import { useDivergenceFocus } from "@/components/chart/use-divergence-focus";
 import { DivergencePanel } from "@/components/chart/divergence-panel";
 import { LayoutPanel } from "@/components/chart/layout-panel";
 import { documentKey } from "@/lib/chart/drawings";
@@ -54,6 +55,7 @@ function MobileChart() {
   const [fullScreen, setFullScreen] = useState(false);
   const page = series.state.status === "ready" ? series.state.page : null;
   const structure = useStructure(page);
+  const viewer = useDivergenceFocus(page, indicators, MAX_PANES.phone);
 
   const openSheet = useCallback(() => {
     window.history.pushState({ ...window.history.state, chartSheet: true }, "");
@@ -183,6 +185,8 @@ function MobileChart() {
         )}
         {page && (
           <ChartCanvas
+            focus={viewer.focus}
+            onExitFocus={viewer.close}
             drawingSessions={drawingSessions}
             touch={true}
             layers={structure.layers}
@@ -228,6 +232,8 @@ function MobileChart() {
         <StructurePanel model={structure} />
         {page && (
           <DivergencePanel
+            viewer={viewer}
+            onShow={closeSheet}
             key={[
               page.instrument.insCodeKey ?? page.instrument.symbol,
               page.version,
